@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Sample Analysis: cross-platform BES client health.
+
+  Pattern demonstrated:
+    * Analysis relevance scopes which computers evaluate the properties ("true" = all).
+    * Every property is a plural-safe expression that returns a string, so a
+      missing value reports a readable fallback instead of <error>.
+    * EvaluationPeriod matches how fast each value changes (P1D for hardware,
+      PT1H for state that drifts, PT15M for things operators watch closely).
+    * Property IDs are unique positive integers and never reused after a
+      property is deleted; Names are what operators see in the console.
+    * The property relevance was type-checked with the developer.bigfix.com
+      evaluator on 2026-11-04 (Linux). Windows values were reviewed by hand.
+-->
+<BES xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="BES.xsd">
+  <Analysis>
+    <Title>BES Client Health (All Platforms)</Title>
+    <Description><![CDATA[<p>Reports agent version, operating system, hardware summary, uptime, pending-restart state, free space on the agent's data drive, non-loopback IP addresses, the configured relay setting, and the action lock state.</p>
+<p>Applies to every subscribed computer. All properties return strings so that missing values show a readable fallback rather than an error.</p>]]></Description>
+    <Relevance>true</Relevance>
+    <Category>Health</Category>
+    <Source>Internal</Source>
+    <SourceID>OPS-HEALTH-001</SourceID>
+    <SourceReleaseDate>2026-11-04</SourceReleaseDate>
+    <MIMEField>
+      <Name>x-fixlet-modification-time</Name>
+      <Value>Wed, 04 Nov 2026 18:00:00 +0000</Value>
+    </MIMEField>
+    <Domain>BESC</Domain>
+    <Property Name="BES Client Version" ID="1" EvaluationPeriod="P1D">version of client as string</Property>
+    <Property Name="Operating System" ID="2" EvaluationPeriod="P1D"><![CDATA[name of operating system & " " & (version of operating system as string)]]></Property>
+    <Property Name="OS Architecture" ID="3" EvaluationPeriod="P1D">architecture of operating system</Property>
+    <Property Name="Processor" ID="4" EvaluationPeriod="P1D">brand string of main processor</Property>
+    <Property Name="RAM (MB)" ID="5" EvaluationPeriod="P1D">(size of ram / (1024 * 1024)) as string</Property>
+    <Property Name="Uptime (hours)" ID="6" EvaluationPeriod="PT1H">((now - boot time of operating system) / hour) as string</Property>
+    <Property Name="Pending Restart" ID="7" EvaluationPeriod="PT15M">pending restart as string</Property>
+    <Property Name="Agent Data Drive Space" ID="8" EvaluationPeriod="PT1H"><![CDATA[((free space of it / (1024 * 1024 * 1024)) as string & " GB free of " & (total space of it / (1024 * 1024 * 1024)) as string & " GB") of drive of data folder of client]]></Property>
+    <Property Name="IP Addresses" ID="9" EvaluationPeriod="PT1H"><![CDATA[concatenation ", " of (addresses of ip interfaces whose (not loopback of it) of network as string)]]></Property>
+    <Property Name="Relay Server Setting" ID="10" EvaluationPeriod="PT1H"><![CDATA[if exists values of settings "__RelayServer1" of client then values of settings "__RelayServer1" of client else "Not set"]]></Property>
+    <Property Name="Action Lock State" ID="11" EvaluationPeriod="PT15M">locked of action lock state as string</Property>
+  </Analysis>
+</BES>

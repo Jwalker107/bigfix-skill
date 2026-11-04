@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Sample Task: software deployment with a verified download.
+
+  Pattern demonstrated:
+    * Task (not Fixlet) because "software is absent or older" is a state to change,
+      not a problem; SuccessCriteria RunToCompletion.
+    * Plural-safe Uninstall-key relevance over both registry views.
+    * Prefetch block with sha1, sha256 and size computed from the real file
+      (7z2409-x64.msi, downloaded and hashed on 2026-11-04). Never guess hashes.
+    * MSI exit-code handling: 0 = success, 3010 = success but restart required.
+    * "not pending restart <sha1>" keeps the Task from re-applying before a reboot.
+-->
+<BES xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="BES.xsd">
+  <Task>
+    <Title>Install or Upgrade 7-Zip 24.09 (x64 MSI)</Title>
+    <Description><![CDATA[<p>Installs or upgrades <b>7-Zip 24.09 (x64)</b> silently using the vendor MSI.</p>
+<p>Applicable to 64-bit Windows computers where 7-Zip is missing or older than 24.09. Open 7-Zip File Manager windows are closed by the MSI; users are not prompted.</p>
+<p>If Windows Installer reports that a restart is needed (exit code 3010), the action marks the computer as pending restart but does not reboot it.</p>]]></Description>
+    <Relevance>windows of operating system</Relevance>
+    <Relevance>x64 of operating system</Relevance>
+    <Relevance><![CDATA[not exists keys whose (exists values "DisplayName" whose (it as string as lowercase starts with "7-zip") of it and exists values "DisplayVersion" whose (it as string as version >= "24.09" as version) of it) of keys "HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall" of (x64 registries; x32 registries)]]></Relevance>
+    <Relevance><![CDATA[not pending restart "2951c45df76b27033eddb73e120d1b6d0536cc08"]]></Relevance>
+    <Category>Software Distribution</Category>
+    <DownloadSize>1987584</DownloadSize>
+    <Source>Internal</Source>
+    <SourceID>SWD-7ZIP-2409</SourceID>
+    <SourceReleaseDate>2026-11-04</SourceReleaseDate>
+    <MIMEField>
+      <Name>x-fixlet-modification-time</Name>
+      <Value>Wed, 04 Nov 2026 18:00:00 +0000</Value>
+    </MIMEField>
+    <Domain>BESC</Domain>
+    <DefaultAction ID="Action1">
+      <Description>
+        <PreLink>Click </PreLink>
+        <Link>here</Link>
+        <PostLink> to install or upgrade 7-Zip 24.09 (x64).</PostLink>
+      </Description>
+      <ActionScript MIMEType="application/x-Fixlet-Windows-Shell"><![CDATA[// --- Download ---------------------------------------------------------------
+// Hashes and size were computed from the actual file. The agent refuses the
+// download if any of them differ, so a tampered or changed file never runs.
+begin prefetch block
+add prefetch item name=7z2409-x64.msi sha1=2951c45df76b27033eddb73e120d1b6d0536cc08 size=1987584 url=https://www.7-zip.org/a/7z2409-x64.msi sha256=ec6af1ea0367d16dde6639a89a080a524cebc4d4bedfe00ed0cac4b865a918d8
+collect prefetch items
+end prefetch block
+
+// --- Install ----------------------------------------------------------------
+// Run the 64-bit installer outside the WOW64 file-system/registry redirection.
+action uses wow64 redirection false
+
+// waithidden: run silently and block until msiexec exits so the exit code is available.
+// Quote the path: __Download expands to a path that may contain spaces.
+waithidden msiexec.exe /i "__Download\7z2409-x64.msi" /qn /norestart ALLUSERS=1
+
+// 0 = success, 3010 = success and a restart is required. Anything else fails the action.
+continue if {exit code of action = 0 OR exit code of action = 3010}
+
+if {exit code of action = 3010}
+    action requires restart "2951c45df76b27033eddb73e120d1b6d0536cc08"
+endif]]></ActionScript>
+      <SuccessCriteria Option="RunToCompletion"></SuccessCriteria>
+    </DefaultAction>
+  </Task>
+</BES>

@@ -1,12 +1,50 @@
-"# bigfix-skill"
+# bigfix-skill
 
-This repository should be cloned as a submodule of a parent repo where the bigfix-skill is needed.
+An [Agent Skill](https://agentskills.io) for authoring, reviewing, and validating HCL BigFix
+content: Relevance (client and session), ActionScript, and BES XML (Fixlets, Tasks, Analyses,
+Baselines). It ships the BES.xsd schema, two validators, and worked examples.
 
-Example:
+## Layout
 
+```text
+SKILL.md                    entry point: workflow and the rules that matter most
+reference/relevance.md      language reference with verified precedence and error-handling patterns
+reference/inspectors.md     copy-ready client and session relevance by domain
+reference/actionscript.md   command reference and cross-platform patterns
+reference/bes-xml.md        .bes structure, element order, MIME fields, validation, import
+schemas/BES.xsd             schema from BES Console 11.0.7.61
+scripts/validate_bes.py     schema validation + lint (Python 3.10+, deps in requirements.txt)
+requirements.txt            lxml, the Python validator's only dependency
+scripts/Validate-Bes.ps1    schema validation (PowerShell 7, no dependencies)
+examples/*.bes              sample Fixlet, Task, and Analysis that validate against the schema
 ```
 
-git submodule add https://github.com/Jwalker107/bigfix-skill.git .agents\\skills\\bigfix-skill
+## Use as a submodule
 
+```bash
+git submodule add https://github.com/Jwalker107/bigfix-skill.git .agents/skills/bigfix-skill
+git submodule update --init
 ```
 
+Then reference it from the parent repository's `AGENTS.md` (or `CLAUDE.md`) so agents load it for
+BigFix work.
+
+## Validate content
+
+```bash
+pip install -r .agents/skills/bigfix-skill/requirements.txt
+python .agents/skills/bigfix-skill/scripts/validate_bes.py path/to/content.bes
+python .agents/skills/bigfix-skill/scripts/validate_bes.py --strict .agents/skills/bigfix-skill/examples
+```
+
+```powershell
+pwsh -File .agents/skills/bigfix-skill/scripts/Validate-Bes.ps1 path/to/content.bes
+```
+
+Exit code 0 means every file validated. Schema validation does not evaluate relevance or run
+ActionScript; test those with qna, the Fixlet Debugger, or a lab endpoint.
+
+## Updating the schema
+
+Copy `BES.xsd` from a current console install (`%ProgramFiles(x86)%\BigFix Enterprise\BES Console\Reference\BES.xsd`)
+into `schemas/` and update the version noted in `SKILL.md` and `reference/bes-xml.md`.

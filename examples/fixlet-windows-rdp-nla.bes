@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Sample Fixlet: configuration remediation.
+
+  Pattern demonstrated:
+    * Fixlet (not Task) because the relevance describes a problem the action fixes.
+    * Plural, error-free relevance: "keys ... whose (not exists values ... of it)".
+    * SuccessCriteria OriginalRelevance: the action succeeds only if the Fixlet
+      becomes not relevant afterwards (the registry value is now 1).
+    * "action uses wow64 redirection false" so a 32-bit agent writes the native hive.
+-->
+<BES xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="BES.xsd">
+  <Fixlet>
+    <Title>Windows: Require Network Level Authentication for Remote Desktop</Title>
+    <Description><![CDATA[<p>Remote Desktop connections on the listed computers do not require Network Level Authentication (NLA).</p>
+<p>NLA forces the connecting user to authenticate before a session is created, which reduces exposure to brute-force and denial-of-service attacks against the RDP listener.</p>
+<p>The action sets the <b>UserAuthentication</b> DWORD under <code>HKLM\SYSTEM\CurrentControlSet\Control\Terminal Server\WinStations\RDP-Tcp</code> to <b>1</b>. No restart is required; new connections pick up the setting immediately.</p>
+<p><b>Note:</b> clients that cannot use CredSSP (very old RDP clients) will no longer be able to connect.</p>]]></Description>
+    <Relevance>windows of operating system</Relevance>
+    <Relevance><![CDATA[exists keys "HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\Terminal Server\WinStations\RDP-Tcp" whose (not exists values "UserAuthentication" whose (it as integer = 1) of it) of native registry]]></Relevance>
+    <Category>Security Configuration</Category>
+    <Source>Internal</Source>
+    <SourceID>SEC-RDP-001</SourceID>
+    <SourceReleaseDate>2026-11-04</SourceReleaseDate>
+    <SourceSeverity>Important</SourceSeverity>
+    <MIMEField>
+      <Name>x-fixlet-modification-time</Name>
+      <Value>Wed, 04 Nov 2026 18:00:00 +0000</Value>
+    </MIMEField>
+    <Domain>BESC</Domain>
+    <DefaultAction ID="Action1">
+      <Description>
+        <PreLink>Click </PreLink>
+        <Link>here</Link>
+        <PostLink> to require Network Level Authentication for Remote Desktop.</PostLink>
+      </Description>
+      <ActionScript MIMEType="application/x-Fixlet-Windows-Shell"><![CDATA[// Write to the native (64-bit) registry view even from a 32-bit agent.
+// Not strictly needed for HKLM\SYSTEM, which is not redirected, but it is the
+// habit that prevents surprises under HKLM\SOFTWARE.
+action uses wow64 redirection false
+
+// Enable Network Level Authentication for the default RDP listener.
+regset "[HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\Terminal Server\WinStations\RDP-Tcp]" "UserAuthentication"=dword:00000001
+
+// Verify before reporting success; the agent re-evaluates relevance as well.
+continue if {exists values "UserAuthentication" whose (it as integer = 1) of keys "HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\Terminal Server\WinStations\RDP-Tcp" of native registry}]]></ActionScript>
+      <SuccessCriteria Option="OriginalRelevance"></SuccessCriteria>
+    </DefaultAction>
+  </Fixlet>
+</BES>

@@ -1,50 +1,105 @@
-\---
+---
+name: bigfix-skill
+description: Author, review, debug, and validate HCL BigFix content - Relevance (client and session), ActionScript, and BES XML Fixlets, Tasks, Analyses, and Baselines - with schema validation against BES.xsd and worked examples. Use whenever a request mentions BigFix, BES, Relevance, ActionScript, Fixlet, Task, Analysis, Baseline, .bes files, qna, the Fixlet Debugger, client settings, or the BigFix REST API.
+license: MIT
+metadata:
+  version: "2.0.0"
+  schema: BES.xsd from BES Console 11.0.7.61
+  verified: Relevance semantics marked (verified) were evaluated on developer.bigfix.com on 2026-11-04
+---
 
-name: bigfix-authoring
+# BigFix Content Authoring
 
-description: Guidelines and rules for authoring BigFix Relevance expressions and ActionScript.
+You write and review HCL BigFix Relevance, ActionScript, and BES XML. The language rules
+below are the ones that cause most real-world failures. The `reference/` files hold the full
+detail; read the one you need rather than guessing.
 
-triggers:
+## Workflow
 
-&#x20; - "bigfix"
+1. **Pick the object type.** Fixlet = detect a problem and fix it (relevance becomes false
+   after the fix). Task = do work (install, script, collect). Analysis = report values. See
+   `reference/bes-xml.md` "Which object type?".
+2. **Write relevance plural-first.** Every expression must evaluate without error on machines
+   where the thing is missing. Platform guard (`windows of operating system`) goes in the first
+   `<Relevance>` element. Rules in `reference/relevance.md`; idioms in `reference/inspectors.md`.
+3. **Write ActionScript with guards.** Downloads first with real hashes, `waithidden`,
+   `continue if {exit code of action = 0}`, restart marker paired with `not pending restart`.
+   Command reference in `reference/actionscript.md`.
+4. **Wrap in BES XML in schema order** (Title, Description, Relevance..., Category, ...,
+   MIMEField, Domain, then DefaultAction/Action or Property). Use CDATA for Description,
+   Relevance, ActionScript, Property. Element tables in `reference/bes-xml.md`.
+5. **Validate** against `schemas/BES.xsd` before handing anything over:
+   - `python scripts/validate_bes.py <file.bes>` (needs `pip install -r requirements.txt`, i.e. lxml;
+     adds lint for relevance/ActionScript)
+   - `pwsh -File scripts/Validate-Bes.ps1 <file.bes>` (no dependencies)
+   - MCP server `bigfix-root-mcp`, when present: `validate_bes_xml`, `search_inspectors`,
+     `qna_eval_client_relevance` (client relevance on lab targets), `session_relevance_query`.
+6. **Report** what was validated and how, what was only type-checked or reviewed by hand, and
+   what still needs a lab endpoint. Never claim an untested action works.
 
-&#x20; - "relevance"
+## Relevance rules that matter
 
-&#x20; - "actionscript"
+- **Plural inspectors by default**: `files`, `keys`, `values`, `services`. Singular forms error
+  when zero or multiple objects match, and a Fixlet whose relevance errors is silently not relevant.
+- **`exists` / `not exists`** turn plurals into booleans. Inside `whose (...)`, use
+  `exists values "Name" whose (it as string = "x") of it`, never `value "Name" of it as string = "x"`.
+- **Precedence (verified)**: `as` casts bind tighter than arithmetic and `&`
+  (`(2 + 3) as string`, not `2 + 3 as string`); `&` binds tighter than `=`; `|` binds tighter
+  than comparisons and needs a *singular* left side, so write `(expr) | fallback`; `not` binds
+  tighter than `=`, so write `not (a = b)`; `and` binds tighter than `or`; `,` binds tighter than
+  `;`; `if/then/else` is loosest. Parenthesize anything mixed.
+- **No float literals**: `3.5` is a parse error; use `"3.5" as floating point`.
+- **Versions compare only the components both sides have**: `"1.2.3" as version = "1.2" as
+  version` is true and `>` is false. Use `>=` for "at least", pad with `.0` for equality.
+- **Regex**: use `[0-9]` not `\d`; the Linux engine does not support `\d`.
+- **Strings**: `%22` for an embedded quote, `%0a` newline. Backslashes in paths are literal.
+- **Registry**: `native registry` for the OS view; `(x64 registries; x32 registries)` for
+  installed-software scans; `HKLM\...` paths; `as integer` for DWORDs.
+- **Client vs session relevance** are different inspector libraries with the same grammar.
+  Session relevance (`bes computers`, `bes fixlets`) runs on the server, never on an endpoint.
 
-&#x20; - "fixlet"
+## ActionScript rules that matter
 
-\---
+- Downloads (`prefetch` / `begin prefetch block`) come before any other executable command and
+  carry `sha1`, `sha256`, and `size` computed from the real file. Never invent a hash.
+- `waithidden` for installers and scripts; quote paths with spaces; check `exit code of action`.
+- `action uses wow64 redirection false` before touching Program Files or `HKLM\SOFTWARE` from the
+  32-bit agent; `regset64` when you must hit the 64-bit hive explicitly.
+- `createfile until <TOKEN>` + `delete target` + `move __createfile target`; `{{` for a literal brace.
+- `setting "Name"="Value" on "{parameter "action issue date" of action}" for client`.
+- `action requires restart "<marker>"` paired with relevance `not pending restart "<marker>"`.
+- Secrets only via `SecureParameter` and `override` blocks; never in `createfile`, `appendfile`, or logs.
+- Comments with `//` explain why. One command per line.
 
+## BES XML rules that matter
 
+- Root `<BES>` with `xsi:noNamespaceSchemaLocation="BES.xsd"`; validate against `schemas/BES.xsd`.
+- Element order is strict; `Title`, `Description`, and at least one `Relevance` are required.
+- `DefaultAction ID="Action1"` with `ActionScript MIMEType="application/x-Fixlet-Windows-Shell"`
+  (that MIME type is right on Linux and macOS too).
+- `SuccessCriteria Option` is one of `RunToCompletion`, `OriginalRelevance`, `CustomRelevance`.
+  Fixlets use `OriginalRelevance`; Tasks use `RunToCompletion`.
+- Analysis `Property` has required `Name` and unique positive-integer `ID`; optional
+  `EvaluationPeriod` such as `PT1H` or `P1D`.
+- `Domain` is four ASCII characters (`BESC` for custom content). `SourceReleaseDate` is `YYYY-MM-DD`.
 
-\# BigFix Authoring Standards
+## Files in this skill
 
+| Path | Use it for |
+| --- | --- |
+| `reference/relevance.md` | grammar, types, verified precedence, error handling, versions, strings, session relevance |
+| `reference/inspectors.md` | copy-ready client relevance by domain (OS, registry, files, services, WMI, Linux, macOS) and session relevance |
+| `reference/actionscript.md` | every common command with syntax, download/exit-code/restart patterns, cross-platform scripts |
+| `reference/bes-xml.md` | element order tables, MIME fields, encoding rules, validation and import |
+| `schemas/BES.xsd` | the schema (BES Console 11.0.7.61) |
+| `scripts/validate_bes.py`, `scripts/Validate-Bes.ps1` | validators (Python one needs `requirements.txt`; PowerShell one has no dependencies) |
+| `examples/fixlet-windows-rdp-nla.bes` | Fixlet: registry remediation with `OriginalRelevance` |
+| `examples/task-install-7zip-x64.bes` | Task: prefetch block with real hashes, MSI exit codes, restart marker |
+| `examples/analysis-client-health.bes` | Analysis: eleven plural-safe cross-platform properties |
 
+## When you cannot verify
 
-\## Relevance Principles
-
-\- \*\*Plural Form:\*\* Default to plural inspectors unless an existence boolean is explicitly required:
-
-&#x20; - Good: `names of services whose (start type of it = "auto")`
-
-&#x20; - Avoid: `name of service "wuauserv"` (throws an error if missing)
-
-\- \*\*Null Safety:\*\* Guard string parsing with `whose`:
-
-&#x20; `tuple string items whose (it != "") of ...`
-
-
-
-\## ActionScript Principles
-
-\- \*\*Pre-Conditions:\*\* Always add relevance checks before critical alterations:
-
-&#x20; `continue if {exists file "C:\\Temp\\update.exe"}`
-
-\- \*\*Execution:\*\* Prefer `waithidden` or `runhidden` over standard `wait`/`run` to keep tasks silent.
-
-\- \*\*Action Locks:\*\* Always capture return codes explicitly:
-
-&#x20; `continue if {exit code of action = 0}`
-
+Say so. Schema validation proves the XML is well-formed BES content; it does not prove the
+relevance or the ActionScript work. If you had no qna target, Fixlet Debugger, or lab endpoint,
+label the content "schema-validated, not endpoint-tested" and list the inspectors or commands
+that most need a live test.

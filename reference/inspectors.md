@@ -80,8 +80,22 @@ Well-known Windows folders: `system folder` (System32 as seen by the agent), `sy
 `system x32 folder`, `windows folder`, `program files folder`, `program files x64 folder`,
 `program files x32 folder`. For temp or ProgramData use the environment:
 `folders (value of variable "ProgramData" of environment)`.
-Agent folders (all platforms): `client folder of current site`, `data folder of client`,
-`folder "__Download" of client folder of current site`, `parent folder of client`.
+
+Agent folders (all platforms):
+
+| Inspector | Path | Notes |
+| --- | --- | --- |
+| `pathname of storage folder of client` | `C:\Program Files (x86)\BigFix Enterprise\BES Client` (Windows default) | **Use this to access BESClient.exe and other binaries.** Root installation directory. |
+| `pathname of client folder of current site` | `C:\Program Files (x86)\BigFix Enterprise\BES Client\__BESData\<sitename>` | Site-specific subdirectory; contains `__Download` for downloads and temp files. |
+| `pathname of data folder of client` | Data folder path | Client data directory. |
+| `folder "__Download" of client folder of current site` | `<sitename>\__Download` | Download and temp file staging area. |
+| `pathname of parent folder of client` | Parent of storage folder | Parent directory of the client installation. |
+
+**Common pattern — accessing BESClient.exe:**
+```text
+// In ActionScript:
+parameter "BesExePath" = "{pathname of storage folder of client}\BESClient.exe"
+```
 
 Path separators: write Windows paths with backslashes; relevance does not escape them.
 Unix paths: `files "/etc/ssh/sshd_config"`.

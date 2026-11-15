@@ -14,7 +14,10 @@ MIME type for it in BES XML is `application/x-Fixlet-Windows-Shell` (yes, on eve
   can see the results of earlier ones (`exit code of action`, files created, settings written).
 - The substituted relevance must return a **single value** that casts to string. Collapse
   plurals with `concatenation`, `exists`, `number of`, etc.
-- A literal brace is written `{{`. Inside relevance string literals use `%7b` and `%7d`.
+- **Brace escaping:**
+  - `{{` escapes `{` to prevent starting a relevance substitution (used for literal `{` outside substitutions, e.g., in embedded PowerShell).
+  - `}}` escapes `}` **only when inside a relevance substitution** `{...}`, to prevent premature end of substitution. Do NOT escape `}` outside of relevance substitutions.
+  - Inside relevance string literals, use `%7b` for `{` and `%7d` for `}`.
 - The action runs as **SYSTEM** (Windows) or **root** (Unix) unless `override` changes the user.
 - Paths with spaces must be quoted. `__Download`, `__createfile`, `__appendfile` are relative
   to the site's client folder and may be used unquoted as single tokens.
@@ -67,9 +70,24 @@ always include it. `size` is required for `prefetch` and `add prefetch item`.
 ```text
 waithidden msiexec.exe /i "__Download\7z2409-x64.msi" /qn /norestart
 waithidden "{pathname of system x64 folder}\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "__Download\Configure.ps1"
+waithidden "{pathname of storage folder of client}\BESClient.exe" /action:query
 wait /bin/sh -c "chmod +x __Download/install.sh && __Download/install.sh > /tmp/install.log 2>&1"
 dos del /q "C:\ProgramData\App\cache\*.tmp"
 ```
+
+**Accessing the BESClient binary:**
+To reference BESClient.exe or other binaries in the client installation directory:
+```text
+parameter "BesExePath" = "{pathname of storage folder of client}\BESClient.exe"
+waithidden "{parameter "BesExePath"}" /...
+```
+
+`pathname of storage folder of client` resolves to:
+- Windows: `C:\Program Files (x86)\BigFix Enterprise\BES Client` (default)
+- Unix: `/opt/BESClient` or similar
+
+⚠️ **Do not use `pathname of client folder of current site`** — that resolves to a
+site-specific subdirectory like `<storage>\__BESData\<sitename>`, not the installation root.
 
 ### `override` block (per-command options)
 
@@ -118,6 +136,35 @@ exit 0
 ```
 
 `if`/`elseif`/`else`/`endif` may nest. Relevance inside them must be a singular boolean.
+
+### Brace escaping rules
+
+Braces have special meaning in ActionScript and must be handled carefully:
+
+| Context | Rule | Example |
+| --- | --- | --- |
+| **Outside relevance, literal `{` needed** | Escape as `{{` | `createfile` with `$ErrorActionPreference = 'Stop'` → write as `$ErrorActionPreference = 'Stop'` (no escaping needed if no `{`), but `function Foo {` → write as `function Foo {{` |
+| **Outside relevance, literal `}` needed** | Do NOT escape | `}` in PowerShell function bodies is literal and requires no escaping |
+| **Inside relevance `{...}`, literal `}` needed** | Escape as `}}` | `{value where (it = "x}y")}` → `{value where (it = "x}}y")}` |
+| **Inside relevance string literals** | Use `%7b` and `%7d` | `{concatenation " " of ("a", "x%7by%7d")}` |
+
+**Common pattern — PowerShell with function bodies:**
+```actionscript
+createfile until __EOF_PS1__
+function Write-Log ($Message) {
+    "$Message" | Out-File -FilePath $LogFile -Append
+}
+try {
+    # code here
+} catch {
+    Write-Log "Error: $_"
+}
+__EOF_PS1__
+```
+
+The `{` and `}` in PowerShell need no escaping because they're outside relevance substitutions.
+
+**When NOT to escape closing braces:** If `}` appears only in embedded code (PowerShell, shell scripts, JSON, etc.) and never inside a `{relevance}` substitution, leave it as-is.
 
 ## 5. Files and folders
 

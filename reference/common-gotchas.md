@@ -1,0 +1,118 @@
+# BigFix Common Gotchas and Best Practices
+
+Real-world lessons learned from authoring BigFix content. Use this when writing Fixlets, Tasks, and Analyses that reference client paths, embed scripts, or handle escaping.
+
+## Client Paths and Installation Directories
+
+### Correct Inspector for BESClient Binary
+
+**WRONG:**
+```actionscript
+parameter "BesExe" = "{pathname of main application}"    // NOT A VALID INSPECTOR
+parameter "BesExe" = "{pathname of client folder of current site}\BESClient.exe"  // WRONG PATH
+```
+
+**CORRECT:**
+```actionscript
+parameter "BesExePath" = "{pathname of storage folder of client}\BESClient.exe"
+```
+
+### Path Resolution (Windows Default)
+
+| Inspector | Resolves to | Use for |
+| --- | --- | --- |
+| `pathname of storage folder of client` | `C:\Program Files (x86)\BigFix Enterprise\BES Client` | **BESClient.exe and other binaries** |
+| `pathname of client folder of current site` | `C:\Program Files (x86)\BigFix Enterprise\BES Client\__BESData\<sitename>` | `__Download` folder, site-specific temp files |
+| `pathname of data folder of client` | Client data directory | Internal client data |
+
+**Why this matters:** `pathname of client folder of current site` resolves to a site-specific subdirectory, not the installation root. If you append `\BESClient.exe` to it, the path will be incorrect.
+
+---
+
+## Brace Escaping in ActionScript
+
+### The Rules (Verified)
+
+| Context | Escape as | Why | Example |
+| --- | --- | --- | --- |
+| Literal `{` outside relevance | `{{` | Prevent ActionScript from interpreting it as start of substitution | PowerShell function: `function Foo {{` |
+| Literal `}` outside relevance | (no escape) | Not inside `{...}`, so no escaping needed | PowerShell block end: `}` |
+| Literal `}` inside relevance | `}}` | Prevent premature end of `{relevance}` | `{value where (it contains "x}}y")}` |
+| Literal `{` or `}` in string literal | `%7b` / `%7d` | Inside quoted strings within relevance | `{"message%7bkey%7d"}` |
+
+### Pattern: PowerShell with Function and Try-Catch
+
+**WRONG (escaped closing braces):**
+```actionscript
+function Write-Log ($Message) {{
+    Write-Host $Message
+}}  // <- WRONG: closing brace does not need escaping
+
+try {{
+    # code
+}}  // <- WRONG: closing brace does not need escaping
+catch {{
+    # error handling
+}}  // <- WRONG: closing brace does not need escaping
+```
+
+**CORRECT (opening braces escaped, closing braces literal):**
+```actionscript
+function Write-Log ($Message) {{
+    Write-Host $Message
+}
+
+try {{
+    # code
+} else {{
+    # alternative
+}
+catch {{
+    # error handling
+}
+```
+
+### Why This Works
+
+1. ActionScript processes the line looking for `{relevance}` substitutions
+2. `{{` is recognized as an escaped brace → converts to literal `{` for PowerShell
+3. `}` closing the PowerShell block is **not** inside a `{...}` substitution → no escaping needed
+4. When the PowerShell script runs, it receives the correct syntax with single braces
+
+### Known false positive: `scripts/validate_bes.py` "unbalanced { } substitution braces"
+
+The Python linter's per-line brace check (`lint_actionscript` in `validate_bes.py`) strips `{{`/`}}`
+pairs then requires the remaining `{`/`}` on **that single line** to balance. A correctly-escaped
+multi-line PowerShell block — `{{` opening a block on one line, a bare unescaped `}` closing it on
+a *different* line — will trigger `unbalanced { } substitution braces` even though the escaping is
+correct. **Do not "fix" this by adding a second `}` (i.e. `}}`) on the closing line** — that
+reintroduces the bug this document exists to prevent (a real extra brace lands in the generated
+`.ps1` file and breaks PowerShell syntax). Treat this specific warning as informational noise when
+every `{{` you intentionally wrote is a block-opening brace and every bare `}` is that block's
+closer. Confirm by reading the schema-validation result (`OK`) and, where possible, by executing
+the generated script on a test endpoint.
+
+---
+
+## Real-World Example: WDAC/AppLocker Configuration
+
+See: `site_BigFix_Management/Fixlets/100-windows/10020 - WDAC - Configure BESClient as Managed Installer.bes`
+
+**Key patterns:**
+- Uses `pathname of storage folder of client` to find BESClient.exe
+- Embeds PowerShell with proper brace escaping
+- Extracts Authenticode publisher info dynamically
+- Creates AppLocker policy XML and merges it via PowerShell
+- Verifies configuration with extended attributes
+
+---
+
+## Checklist: Before Validating a .bes File
+
+- [ ] **Paths:** Using `pathname of storage folder of client` for binaries, `pathname of client folder of current site` for site-specific files?
+- [ ] **Brace escaping:** Opening braces in code blocks escaped as `{{}`? Closing braces left as `}`?
+- [ ] **Relevance:** Plural inspectors used by default? Platform guard in first `<Relevance>`?
+- [ ] **Exit codes:** `continue if {exit code of action = 0}` after installers?
+- [ ] **Restart marker:** Paired with relevance `not pending restart`?
+- [ ] **Schema:** Validated with `Validate-Bes.ps1` or `validate_bes.py`?
+

@@ -3,7 +3,7 @@ name: bigfix-skill
 description: Author, review, debug, and validate HCL BigFix content - Relevance (client and session), ActionScript, and BES XML Fixlets, Tasks, Analyses, and Baselines - with schema validation against BES.xsd and worked examples. Use whenever a request mentions BigFix, BES, Relevance, ActionScript, Fixlet, Task, Analysis, Baseline, .bes files, qna, the Fixlet Debugger, client settings, the BigFix REST API, or content that runs a scan (YARA, BigFix Scanner, Java engines under __MitigationToolkit) and reads its results.
 license: MIT
 metadata:
-  version: "2.1.0"
+  version: "2.2.0"
   schema: BES.xsd from BES Console 11.0.7.61
   verified: Relevance semantics marked (verified) were evaluated on developer.bigfix.com on 2026-11-04; the data-folder and scan-toolkit relevance forms on 2026-11-17
 ---
@@ -98,8 +98,12 @@ Relevance never runs a scan. Default to this layout - don't invent a per-content
 `<engine>` is `yara`, `bigfix-scanner`, `java`, or another engine added as a sibling.
 `pathname of data folder of client` **is** the `__BESData` folder (verified: Linux returns
 `/var/opt/BESClient/__BESData`), so `__Global` sits beside the site folders, not inside one.
-Read results with a fully plural chain and bound their age - a stale result read as current is
-a false negative. Full patterns in `reference/scan-toolkit.md`.
+
+A working deployment is four pieces: a Task that deploys the signatures, a scan Task per
+platform, an Analysis that reports the results, and a Task that removes the lot. Read results
+with a fully plural chain, and report the scan time as a property rather than gating the scan
+Task's relevance on result age - the rescan interval belongs to the action's schedule, not to
+the content. Full patterns in `reference/scan-toolkit.md`.
 
 ## Files in this skill
 
@@ -116,6 +120,8 @@ a false negative. Full patterns in `reference/scan-toolkit.md`.
 | `examples/fixlet-windows-rdp-nla.bes` | Fixlet: registry remediation with `OriginalRelevance` |
 | `examples/task-install-7zip-x64.bes` | Task: prefetch block with real hashes, MSI exit codes, restart marker |
 | `examples/analysis-client-health.bes` | Analysis: eleven plural-safe cross-platform properties |
+| `examples/analysis-scan-results.bes` | Analysis: reports a scanner's output generically, one result per row via `tuple string` |
+| `examples/task-remove-scan-data.bes` | Task: one universal action for all platforms, recursive `folder delete`, `OriginalRelevance` |
 
 ## When you cannot verify
 

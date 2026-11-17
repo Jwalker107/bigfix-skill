@@ -1,14 +1,32 @@
 # Scan toolkit layout (`__MitigationToolkit`)
 
 Some detections can't be expressed in relevance alone: a YARA rule match, a BigFix Inventory
-(CIT) scan, a Java-based scanner. Those follow a **two-step pattern**:
+(CIT) scan, a Java-based scanner. Relevance never runs a scanner, so the work splits across
+several pieces of content that share one on-disk layout.
 
-1. A **Task** deploys the engine and its inputs, runs the scan, and writes a result file.
-2. A **Fixlet** or **Analysis** reads that result file with ordinary file/line relevance.
+## The content set
 
-Relevance never runs the scanner. Anything the Fixlet or Analysis reports is only as fresh as
-the last run of the Task, so treat result freshness as part of the detection (see
-[Freshness](#freshness) below).
+A working scan deployment is four pieces, not one. Splitting them this way means the
+engine, the detection logic and the schedule can each change without touching the others.
+
+| Piece | Type | Does |
+| --- | --- | --- |
+| Deploy signatures | Task | Writes the rule/signature files and creates the folder layout. Stamps a version marker |
+| Scan | Task (one per platform) | Delivers the engine, runs it in the background, publishes results |
+| Report | Analysis | Reads the result files and exposes them as properties |
+| Remove | Task | Deletes the engine folder and everything under it |
+
+Two worked examples ship with this skill:
+[`examples/analysis-scan-results.bes`](../examples/analysis-scan-results.bes) (the reporting
+Analysis) and [`examples/task-remove-scan-data.bes`](../examples/task-remove-scan-data.bes)
+(the cleanup Task). Both are schema-validated and every relevance expression in them was
+evaluated on a live client.
+
+**Keep the signatures separate from the scan Task.** Embedding rules in the scan Task means
+a rule change forces a new scan Task on every platform, and the rules get copied three times.
+A separate deploy Task with a version marker lets you ship rule updates on their own cadence;
+the scan Task then requires at least one signature file to be present before it is relevant,
+which also enforces the ordering.
 
 ## Default paths
 
@@ -59,7 +77,9 @@ exactly like "clean".
 // The results folder exists (plural chain, no error when the toolkit was never deployed)
 exists folders "__Global\__MitigationToolkit\yara\results" of data folders of client
 
-// A fresh result file exists                                    (verified form, Linux 2026-11-17)
+// A result file newer than a given age exists                   (verified form, Linux 2026-11-17)
+// Useful in an Analysis property, or for a Fixlet that acts on findings.
+// Do NOT use this to decide when a scan Task is relevant - see "Freshness" below.
 exists files "scan.json" whose (now - modification time of it < 1 * day)
   of folders "__Global\__MitigationToolkit\yara\results" of data folders of client
 
@@ -129,16 +149,99 @@ continue if {exit code of action = 0}
 - Long scans: run them from a Task, not as part of a Fixlet's remediation, and keep the Task's
   `SuccessCriteria` as `RunToCompletion`.
 
-## Freshness
+## Freshness: report it, don't schedule with it
 
-A result file is a cache, and relevance cannot tell a stale one from a current one unless you
-make it. Every Fixlet or Analysis reading results should either:
+A result file is a cache, and relevance cannot tell a stale one from a current one. The
+tempting fix is to make the scan Task relevant again once the results pass some age
+(`not exists files whose(... (now - modification time of it) < 1*day ...)`). **Don't.**
 
-- bound the age (`now - modification time of it < 1 * day`), or
-- report the age as its own property so a human can judge it.
+That hard-codes the rescan interval into the content, where an operator cannot see or change
+it. Rescan cadence is a deployment decision: it belongs to the action - a reapplying or
+scheduled action, with the interval set when the action is taken. Content that also enforces
+an interval fights the schedule, and two different answers to "how often" is one too many.
+
+So:
+
+- **The scan Task's relevance says whether a scan is *possible*** - right platform, signatures
+  present, no scan already running - not whether one is *due*.
+- **The Analysis reports the scan time as its own property**, so a stale row is visible in the
+  console and can be filtered on.
 
 Content that returns "no finding" because the scan is three months old is a false negative, and
-it is indistinguishable from a healthy machine unless the age is surfaced.
+it is indistinguishable from a healthy machine unless the age is surfaced somewhere.
+
+## Not starting two scans at once
+
+A full-disk scan runs for tens of minutes, so a reapplying action can fire again before the
+previous run finishes. Guard it with a marker file in the work folder, written before the scan
+starts and removed when it ends:
+
+```text
+// in the scan Task's relevance
+not exists files whose(name of it = "scan.running" AND (now - modification time of it) < 12*hour)
+  of folders "work" of folders "<engine>" of folders "__MitigationToolkit"
+  of folders "__Global" of data folders of client
+```
+
+The age bound matters: without it, a scan that dies without cleaning up blocks the Task
+forever. With it, the marker expires and scanning resumes. This is an age test on a *lock*,
+not on a result, so it does not conflict with the rule above.
+
+## Publishing results so a reader never sees half a file
+
+The Analysis may evaluate while a scan is writing. Publish atomically - write under a temp
+name in the destination folder, then rename over the stable name:
+
+```text
+cp "$f" "$D/.results.text.tmp" && mv -f "$D/.results.text.tmp" "$D/results.text"
+```
+
+Write the file a reader needs *first* and the headline file *last*, so that whenever the
+headline file looks fresh, everything it refers to is at least as fresh.
+
+**Use stable names for what the Analysis reads.** Engines usually write
+`<name>_<host>_<timestamp>.<ext>`; relevance should not have to glob for the newest. Publish
+to a fixed filename and keep the timestamped originals in the work folder.
+
+One caution if the engine's own output and the published files share a folder and a prefix: a
+glob like `results_*.text` will also match `results_signatures_*.text`. Exclude explicitly
+rather than relying on ordering.
+
+## One Task for every platform
+
+Where the work is pure ActionScript - deploying files, deleting folders - a single Task can
+cover Windows and Unix. Take the path separator from relevance:
+
+```text
+parameter "sep" = "{if (windows of operating system) then "\" else "/"}"
+parameter "engine_folder" = "{pathname of data folders of client}{parameter "sep"}__Global{parameter "sep"}__MitigationToolkit{parameter "sep"}<engine>"
+```
+
+Scan Tasks still need to be per-platform, because the scanner invocation and the host script
+language differ.
+
+## Creating the layout
+
+`folder create` makes one level at a time and is not recursive, so create each level in turn
+and guard each one - the Task may rerun after a version bump:
+
+```text
+if {not exists folders "__MitigationToolkit" of folders "__Global" of data folders of client}
+	folder create "{parameter "toolkit_root"}"
+endif
+```
+
+`folder delete` **is** recursive, which is what makes a one-line removal Task possible:
+
+```text
+folder delete "{parameter "engine_folder"}"
+```
+
+Give the content set a removal Task. Nothing under `__Global` is cleaned up automatically, and
+a scan engine plus its results is the kind of thing that sits on disk for years otherwise. Make
+it relevant only when the folder exists, delete just that engine's folder so other engines
+under `__MitigationToolkit` survive, and consider `SuccessCriteria Option="OriginalRelevance"`
+so a partial delete reports as failed rather than completed.
 
 ## Open points to confirm per engine
 

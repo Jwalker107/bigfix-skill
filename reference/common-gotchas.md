@@ -46,6 +46,34 @@ parameter "BesExePath" = "{pathname of storage folder of client}\BESClient.exe"
 | Literal `}` inside relevance | `}}` | Prevent premature end of `{relevance}` | `{value where (it contains "x}}y")}` |
 | Literal `{` or `}` in string literal | `%7b` / `%7d` | Inside quoted strings within relevance | `{"message%7bkey%7d"}` |
 
+### The brace that bites: comments and regex quantifiers
+
+The rule applies to **every** literal `{` in the body, not just to code. Two places
+it gets missed, both seen in real content:
+
+| Where | Wrong | Right |
+| --- | --- | --- |
+| Prose in a comment | `# ({0,2}): awk has no intervals` | `# ({{0,2}): awk has no intervals` |
+| A regex quantifier | `/[A-Za-z]{3,50}/` | `/[A-Za-z]{{3,50}/` |
+
+A stray `{` in a comment is the nastier of the two: the script still looks fine in
+the editor, nothing fails at authoring time, and the schema validator passes - the
+agent only mangles the file when the action runs on an endpoint.
+
+**Audit instead of eyeballing.** Strip every `{{` from the ActionScript body and
+look at what `{` remains; each survivor must be a relevance substitution:
+
+```powershell
+$body = [regex]::Match([IO.File]::ReadAllText($bes),
+    '(?s)<ActionScript[^>]*><!\[CDATA\[(.*?)\]\]></ActionScript>').Groups[1].Value
+($body -replace '\{\{','') -split "`n" | Select-String '\{'
+```
+
+Equivalently, scan for runs of consecutive `{`: an even-length run is a correctly
+doubled literal, an odd-length run contains a substitution - and if it is not one
+of `{parameter`, `{pathname`, `{name of`, `{id of action`, `{not exists`, `{if (`
+and friends, it is a bug.
+
 ### Pattern: PowerShell with Function and Try-Catch
 
 **WRONG (escaped closing braces):**

@@ -18,7 +18,8 @@ schemas/BES.xsd             schema from BES Console 11.0.7.61
 scripts/validate_bes.py     schema validation + lint (Python 3.10+, deps in requirements.txt)
 requirements.txt            lxml, the Python validator's only dependency
 scripts/Validate-Bes.ps1    schema validation (PowerShell 7, no dependencies)
-examples/*.bes              sample Fixlet, Task, and Analysis that validate against the schema
+examples/*.bes              sample Fixlet, Task, and Analysis that validate against the schema,
+                            including a scan-results Analysis and a scan-data removal Task
 ```
 
 ## Use as a submodule

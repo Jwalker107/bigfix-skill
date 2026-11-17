@@ -1,11 +1,11 @@
 ---
 name: bigfix-skill
-description: Author, review, debug, and validate HCL BigFix content - Relevance (client and session), ActionScript, and BES XML Fixlets, Tasks, Analyses, and Baselines - with schema validation against BES.xsd and worked examples. Use whenever a request mentions BigFix, BES, Relevance, ActionScript, Fixlet, Task, Analysis, Baseline, .bes files, qna, the Fixlet Debugger, client settings, or the BigFix REST API.
+description: Author, review, debug, and validate HCL BigFix content - Relevance (client and session), ActionScript, and BES XML Fixlets, Tasks, Analyses, and Baselines - with schema validation against BES.xsd and worked examples. Use whenever a request mentions BigFix, BES, Relevance, ActionScript, Fixlet, Task, Analysis, Baseline, .bes files, qna, the Fixlet Debugger, client settings, the BigFix REST API, or content that runs a scan (YARA, BigFix Scanner, Java engines under __MitigationToolkit) and reads its results.
 license: MIT
 metadata:
-  version: "2.0.0"
+  version: "2.1.0"
   schema: BES.xsd from BES Console 11.0.7.61
-  verified: Relevance semantics marked (verified) were evaluated on developer.bigfix.com on 2026-11-04
+  verified: Relevance semantics marked (verified) were evaluated on developer.bigfix.com on 2026-11-04; the data-folder and scan-toolkit relevance forms on 2026-11-17
 ---
 
 # BigFix Content Authoring
@@ -83,6 +83,24 @@ detail; read the one you need rather than guessing.
   `EvaluationPeriod` such as `PT1H` or `P1D`.
 - `Domain` is four ASCII characters (`BESC` for custom content). `SourceReleaseDate` is `YYYY-MM-DD`.
 
+## Scan-based detections
+
+Detections that need a scanner (YARA, BigFix Scanner, a Java engine) split in two: a **Task**
+runs the scan and writes a result file, then a **Fixlet or Analysis reads that file**.
+Relevance never runs a scan. Default to this layout - don't invent a per-content directory:
+
+```text
+{pathname of data folder of client}\__Global\__MitigationToolkit\<engine>\bin
+{pathname of data folder of client}\__Global\__MitigationToolkit\<engine>\signatures
+{pathname of data folder of client}\__Global\__MitigationToolkit\<engine>\results
+```
+
+`<engine>` is `yara`, `bigfix-scanner`, `java`, or another engine added as a sibling.
+`pathname of data folder of client` **is** the `__BESData` folder (verified: Linux returns
+`/var/opt/BESClient/__BESData`), so `__Global` sits beside the site folders, not inside one.
+Read results with a fully plural chain and bound their age - a stale result read as current is
+a false negative. Full patterns in `reference/scan-toolkit.md`.
+
 ## Files in this skill
 
 | Path | Use it for |
@@ -91,6 +109,8 @@ detail; read the one you need rather than guessing.
 | `reference/inspectors.md` | copy-ready client relevance by domain (OS, registry, files, services, WMI, Linux, macOS) and session relevance |
 | `reference/actionscript.md` | every common command with syntax, download/exit-code/restart patterns, cross-platform scripts |
 | `reference/bes-xml.md` | element order tables, MIME fields, encoding rules, validation and import |
+| `reference/scan-toolkit.md` | the `__MitigationToolkit` bin/signatures/results layout, running a scan from a Task and reading its results in Fixlet or Analysis relevance |
+| `reference/common-gotchas.md` | the mistakes that come up most often, with the correct form beside each |
 | `schemas/BES.xsd` | the schema (BES Console 11.0.7.61) |
 | `scripts/validate_bes.py`, `scripts/Validate-Bes.ps1` | validators (Python one needs `requirements.txt`; PowerShell one has no dependencies) |
 | `examples/fixlet-windows-rdp-nla.bes` | Fixlet: registry remediation with `OriginalRelevance` |

@@ -23,9 +23,15 @@ parameter "BesExePath" = "{pathname of storage folder of client}\BESClient.exe"
 | --- | --- | --- |
 | `pathname of storage folder of client` | `C:\Program Files (x86)\BigFix Enterprise\BES Client` | **BESClient.exe and other binaries** |
 | `pathname of client folder of current site` | `C:\Program Files (x86)\BigFix Enterprise\BES Client\__BESData\<sitename>` | `__Download` folder, site-specific temp files |
-| `pathname of data folder of client` | Client data directory | Internal client data |
+| `pathname of data folder of client` | `C:\Program Files (x86)\BigFix Enterprise\BES Client\__BESData` | Cross-site data: `__Global\Logs`, the `__Global\__MitigationToolkit` scan layout |
 
 **Why this matters:** `pathname of client folder of current site` resolves to a site-specific subdirectory, not the installation root. If you append `\BESClient.exe` to it, the path will be incorrect.
+
+**`__Global` hangs off the data folder, not the site folder.** Write
+`{pathname of data folder of client}\__Global\Logs`, never
+`{pathname of client folder of current site}\__Global\Logs` - the latter resolves to
+`__BESData\<sitename>\__Global\Logs`, which is not where other content looks. Verified on Linux
+(qna, 2026-11-17): `pathname of data folder of client` returns `/var/opt/BESClient/__BESData`.
 
 ---
 

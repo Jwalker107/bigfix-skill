@@ -180,7 +180,7 @@ move __createfile "C:\ProgramData\App\config.ini"
 delete __appendfile                               // appendfile appends; start clean
 appendfile {now}: starting install on {computer name}
 appendfile result={exit code of action}
-copy __appendfile "{pathname of client folder of current site}\__Global\Logs\myaction.log"
+copy __appendfile "{pathname of data folder of client}\__Global\Logs\myaction.log"   // __Global is under __BESData, not under the site folder
 
 copy "src" "dst"      move "src" "dst"      delete "path"        // single files only, no wildcards (use dos for wildcards)
 folder create "C:\ProgramData\App"            folder delete "C:\ProgramData\App\tmp"   // delete is recursive
@@ -233,7 +233,7 @@ Fixlet/Task relevance so the content stops being relevant until the reboot happe
 ## 9. Parameters
 
 ```text
-parameter "logdir"="{pathname of client folder of current site}\__Global\Logs"
+parameter "logdir"="{pathname of data folder of client}\__Global\Logs"
 appendfile {parameter "logdir"}
 
 // Console prompt when the action is taken (value stored in the action):
@@ -303,5 +303,6 @@ In `createfile` content, PowerShell `${var}` and `$( )` are fine, but every `{` 
 - Settings: `on "{parameter "action issue date" of action}"`.
 - Secrets: `SecureParameter` + `override` only; never in `createfile` or `appendfile` or logs.
 - No destructive wildcards (`dos del /s /q`) on user paths; prefer explicit `delete` of known files.
-- Logs: `appendfile` to `__Global\Logs` so the client log and your log live together.
+- Logs: `appendfile` to `{pathname of data folder of client}\__Global\Logs` so the client log and your log live together.
+- Scans: engine, inputs and output under `{pathname of data folder of client}\__Global\__MitigationToolkit\<engine>\{bin,signatures,results}`; delete the old result before scanning (`scan-toolkit.md`).
 - Comments: `//` above each block explaining *why*, not *what*.

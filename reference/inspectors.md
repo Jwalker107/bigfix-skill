@@ -87,7 +87,7 @@ Agent folders (all platforms):
 | --- | --- | --- |
 | `pathname of storage folder of client` | `C:\Program Files (x86)\BigFix Enterprise\BES Client` (Windows default) | **Use this to access BESClient.exe and other binaries.** Root installation directory. |
 | `pathname of client folder of current site` | `C:\Program Files (x86)\BigFix Enterprise\BES Client\__BESData\<sitename>` | Site-specific subdirectory; contains `__Download` for downloads and temp files. |
-| `pathname of data folder of client` | Data folder path | Client data directory. |
+| `pathname of data folder of client` | `...\BES Client\__BESData` (Windows), `/var/opt/BESClient/__BESData` (Linux, verified) | **The `__BESData` folder itself.** Parent of both the per-site folders and `__Global`. Use it for anything shared across sites, including the `__Global\__MitigationToolkit\<engine>\{bin,signatures,results}` scan layout (`scan-toolkit.md`). Use the plural `data folders of client` mid-chain. |
 | `folder "__Download" of client folder of current site` | `<sitename>\__Download` | Download and temp file staging area. |
 | `pathname of parent folder of client` | Parent of storage folder | Parent directory of the client installation. |
 

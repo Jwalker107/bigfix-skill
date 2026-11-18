@@ -28,6 +28,25 @@ A separate deploy Task with a version marker lets you ship rule updates on their
 the scan Task then requires at least one signature file to be present before it is relevant,
 which also enforces the ordering.
 
+Four worked Tasks ship with this skill alongside the two above:
+[`task-deploy-scan-signatures.bes`](../examples/task-deploy-scan-signatures.bes) (universal,
+writes the rule files and the version marker) and the three platform scan Tasks,
+[`task-scan-windows.bes`](../examples/task-scan-windows.bes),
+[`task-scan-linux.bes`](../examples/task-scan-linux.bes) and
+[`task-scan-macos.bes`](../examples/task-scan-macos.bes). The Linux and macOS pair are worth
+reading together: they differ only where BSD `awk` and GNU `awk` do.
+
+### Ship a runbook with the set
+
+The ordering is enforced by relevance - the scan Task is not relevant until a signature file
+exists - but that is invisible to an operator looking at a list of Tasks. Write the sequence
+down: deploy signatures, activate the Analysis, take the scan action, read the results, remove
+when done. Say explicitly which step sets the rescan interval (the action, not the content).
+
+Comments inside the content age badly. Phrase provenance without a count - "the rule files that
+come from X are ..." rather than "the three rule sources are ..." - so adding a signature does
+not falsify a comment sitting in four other files.
+
 ## Default paths
 
 Use these as **the** default locations. Don't invent a new directory per piece of content:
@@ -49,6 +68,27 @@ The root is the client's data folder - the `__BESData` folder itself:
 
 `<engine>` names the scan engine. Known values: `yara`, `bigfix-scanner`, `java`. Add new
 engines as siblings under `__MitigationToolkit`, with the same three subfolders.
+
+## Signature sets: one namespace per file
+
+Give every signature file its own namespace, named after the file. Rule identifiers then only
+need to be unique *within* a file, so two authors can each write `Detect_Version` without a
+collision, and a result row can name the file that produced it.
+
+With YARA-X the deploy Task writes one `.yar` per product and the scan Task loads each under
+its own name:
+
+```text
+yr scan php_detect:<sig>/php_detect.yar java_detect:<sig>/java_detect.yar <target>
+```
+
+Pointing the engine at the signatures *directory* instead puts every rule into one global
+namespace, where a duplicate identifier is a silent last-one-wins. A duplicate *namespace* is a
+fatal usage error - which is the behaviour you want: the scan fails loudly rather than running
+with half a signature set.
+
+Carry the namespace into the result row (see "Parsing scan output"), so an operator can tell
+"signature deployed, matched nothing" from "signature never deployed".
 
 **`__Global` is a sibling of the site folders, directly under `__BESData`** - not under the
 site folder. Verified on Linux (qna, 2026-11-17): `pathname of data folder of client` returns
@@ -149,6 +189,27 @@ continue if {exit code of action = 0}
 - Long scans: run them from a Task, not as part of a Fixlet's remediation, and keep the Task's
   `SuccessCriteria` as `RunToCompletion`.
 
+## Prove the file reaches the engine before blaming the signature
+
+"The scan finds nothing" has two very different causes: the signature does not match, or the
+file never reached the engine. Scanners filter what they read - by extension, by size, by a
+magic-byte test - and those filters are usually written with executables in mind. The metadata
+files that carry version and vendor strings frequently have no extension at all.
+
+Settle which cause it is by *simulating the filter*, not by reading it:
+
+1. Walk a real installation with the same filter the scan Task applies.
+2. Print the list of files that survive it.
+3. Check that the file your signature depends on is in that list.
+
+Deny-list and allow-list filters fail in opposite directions and are easy to confuse at a
+glance. One we audited read like an executables-only allow-list; it was in fact a deny-list
+whose extension test never fired for an extensionless file, so the metadata file had been
+scanned all along and the signature itself was at fault.
+
+Do this before editing a signature. Changing a rule to work around a filter problem produces a
+rule that is wrong in a way nothing downstream will catch.
+
 ## Freshness: report it, don't schedule with it
 
 A result file is a cache, and relevance cannot tell a stale one from a current one. The
@@ -169,6 +230,34 @@ So:
 
 Content that returns "no finding" because the scan is three months old is a false negative, and
 it is indistinguishable from a healthy machine unless the age is surfaced somewhere.
+
+## What a scan result claims - and what it doesn't
+
+A scan reports what it could read off disk. That is rarely the same granularity a vendor
+advisory keys on, and the gap decides whether a match is an inventory row or a verdict.
+
+Worked example. The `java_detect` signature in the shipped examples reads `JAVA_VERSION` from
+the JDK `release` file and reports `11.0.33`. Oracle's November 2026 risk matrix lists the
+affected build as `11.0.33.0.3`, and on Java 8 distinguishes `8u511b33` from `8u511b33-perf` -
+that suffix alone decides whether an 8.1 CVE applies. Neither the patch-set suffix nor the
+build qualifier appears in the `release` file, so the scan **cannot** separate an affected
+build from a patched one.
+
+That is not a defect, but it has to be stated. The content narrows a large estate to a short
+candidate list; a human or a second check confirms. Put that in the Analysis `Description`
+rather than leaving an operator to assume a row is a finding:
+
+- Name the field the version came from, so someone else can reproduce it.
+- Say what the detection cannot distinguish.
+- Say what to run to confirm (`java -version`, the package manager, a vendor-specific check).
+
+Some products cannot be pinned down from disk at all - the OpenJ9 version banner is a `printf`
+template, so the update level only exists at runtime. Report the level, flag it as
+indeterminate, and do not let the Analysis imply more precision than the file contained.
+
+The same caution applies to scope. A scan finds runtimes; it does not know whether a host is
+running the deployment model a given CVE needs. Pair the inventory with the advisory's own
+applicability notes instead of treating every version match as in scope.
 
 ## Not starting two scans at once
 
@@ -206,6 +295,66 @@ to a fixed filename and keep the timestamped originals in the work folder.
 One caution if the engine's own output and the published files share a folder and a prefix: a
 glob like `results_*.text` will also match `results_signatures_*.text`. Exclude explicitly
 rather than relying on ordering.
+
+## Parsing scan output
+
+Scanner output is typically a header line per match followed by indented detail lines. A
+summariser walks it top to bottom and attaches each detail line to the header above it. Two
+failure modes follow from that shape.
+
+### A gate that drops records corrupts the records it keeps
+
+If the summariser recognises only *known* record headers, an unrecognised header is skipped -
+but its detail lines are not. They attach to the last header the gate did accept and are
+reported against the wrong record. The output is not short; it is wrong, and it looks entirely
+plausible.
+
+We shipped exactly this. A summariser gated on `^(PHP|Node|Apache)_` met a newly added Java
+rule, skipped its header, and credited that rule's version strings to the preceding Apache
+match - producing rows naming a real file, a real product and a version belonging to neither.
+
+A dropped row is a missing finding. A mis-attributed row is a *false* finding that survives
+review because every field in it is individually real. Treat the second as the more serious
+bug, and assume any enumerated gate is producing them until shown otherwise.
+
+### Derive the record key; never enumerate it
+
+Write the gate to recognise the *shape* of a header, then take the product from the header
+itself:
+
+```text
+# generic: any rule identifier, product = the text before the first underscore
+/^([A-Za-z_][A-Za-z0-9_]*:)?[A-Za-z_][A-Za-z0-9_]*/ {
+    prod = tolower(rid); sub(/_.*$/, "", prod)
+}
+```
+
+An enumerated list stops working the moment someone adds a signature, and by the section above
+it fails destructively rather than quietly. Keep genuine special cases as named exceptions
+*after* the generic rule, never as the rule.
+
+When you widen a gate, diff old output against new over the *old* inputs: a widening should be
+byte-identical on everything the previous version already handled. That regression is cheap and
+it is the only thing that proves you widened rather than rewrote.
+
+### Accept both output shapes
+
+Whether the engine prints a bare identifier or a namespace-qualified one depends on flags and
+version. Accept either - `(?<ns>[A-Za-z_][A-Za-z0-9_]*:)?` - rather than pinning the parser to
+the shape you happened to observe once.
+
+### Emit a per-signature count file, not just the matches
+
+Matches alone cannot distinguish "signature deployed, matched nothing" from "signature never
+deployed". Write a second file listing every *loaded* signature with its match count, zeros
+included, and expose it as its own Analysis property.
+
+### Row cardinality is a property of the product
+
+One install does not always mean one row. IBM Semeru ships the same VM under `bin/default` and
+`bin/compressedrefs`, so a correct scan reports it twice. Work out the expected cardinality per
+product and write it down; otherwise the first duplicate gets "fixed" with a dedupe that then
+hides a real second copy.
 
 ## One Task for every platform
 
@@ -252,3 +401,8 @@ before shipping content rather than assumed:
 - Which component creates the folders (the deploy Task here, or the engine itself).
 - Engine exit-code meanings.
 - Whether a given engine is available on all target platforms.
+- **Which files the engine's own filter admits** - extension, size and magic-byte tests decide
+  whether the file your signature targets is ever read. Simulate the filter over a real
+  install; do not infer it from the code.
+- Whether the engine prints rule identifiers bare or namespace-qualified, and under which flags.
+- The granularity the engine can report versus the granularity your advisory source keys on.

@@ -3,9 +3,9 @@ name: bigfix-skill
 description: Author, review, debug, and validate HCL BigFix content - Relevance (client and session), ActionScript, and BES XML Fixlets, Tasks, Analyses, and Baselines - with schema validation against BES.xsd and worked examples. Use whenever a request mentions BigFix, BES, Relevance, ActionScript, Fixlet, Task, Analysis, Baseline, .bes files, qna, the Fixlet Debugger, client settings, the BigFix REST API, or content that runs a scan (YARA, BigFix Scanner, Java engines under __MitigationToolkit) and reads its results.
 license: MIT
 metadata:
-  version: "2.2.0"
+  version: "2.3.0"
   schema: BES.xsd from BES Console 11.0.7.61
-  verified: Relevance semantics marked (verified) were evaluated on developer.bigfix.com on 2026-11-04; the data-folder and scan-toolkit relevance forms on 2026-11-17
+  verified: Relevance semantics marked (verified) were evaluated on developer.bigfix.com on 2026-11-04; the data-folder and scan-toolkit relevance forms on 2026-11-17. The six scan examples are schema-validated; their scan engines were not executed during authoring
 ---
 
 # BigFix Content Authoring
@@ -103,7 +103,22 @@ A working deployment is four pieces: a Task that deploys the signatures, a scan 
 platform, an Analysis that reports the results, and a Task that removes the lot. Read results
 with a fully plural chain, and report the scan time as a property rather than gating the scan
 Task's relevance on result age - the rescan interval belongs to the action's schedule, not to
-the content. Full patterns in `reference/scan-toolkit.md`.
+the content.
+
+Three rules that cause real damage when ignored, all detailed in `reference/scan-toolkit.md`:
+
+- **Never enumerate known products in the summariser.** A gate that skips unrecognised record
+  headers does not merely drop them - their detail lines attach to the last header it accepted
+  and are reported against the wrong record. That is a false finding in which every field is
+  individually real. Derive the key from the record instead.
+- **Give each signature file its own namespace**, so identifiers only need per-file uniqueness
+  and a collision fails loudly rather than silently.
+- **State what the detection cannot distinguish.** A scan narrows the candidate set; it rarely
+  confirms. Where the on-disk version is coarser than the advisory's (`11.0.33` vs
+  `11.0.33.0.3`), say so in the Analysis Description.
+
+Full patterns, plus six worked examples covering all four pieces, in
+`reference/scan-toolkit.md`.
 
 ## Files in this skill
 
@@ -113,7 +128,7 @@ the content. Full patterns in `reference/scan-toolkit.md`.
 | `reference/inspectors.md` | copy-ready client relevance by domain (OS, registry, files, services, WMI, Linux, macOS) and session relevance |
 | `reference/actionscript.md` | every common command with syntax, download/exit-code/restart patterns, cross-platform scripts |
 | `reference/bes-xml.md` | element order tables, MIME fields, encoding rules, validation and import |
-| `reference/scan-toolkit.md` | the `__MitigationToolkit` bin/signatures/results layout, running a scan from a Task and reading its results in Fixlet or Analysis relevance |
+| `reference/scan-toolkit.md` | the `__MitigationToolkit` bin/signatures/results layout, running a scan from a Task, parsing its output safely, and reading results in Fixlet or Analysis relevance |
 | `reference/common-gotchas.md` | the mistakes that come up most often, with the correct form beside each |
 | `schemas/BES.xsd` | the schema (BES Console 11.0.7.61) |
 | `scripts/validate_bes.py`, `scripts/Validate-Bes.ps1` | validators (Python one needs `requirements.txt`; PowerShell one has no dependencies) |
@@ -122,6 +137,10 @@ the content. Full patterns in `reference/scan-toolkit.md`.
 | `examples/analysis-client-health.bes` | Analysis: eleven plural-safe cross-platform properties |
 | `examples/analysis-scan-results.bes` | Analysis: reports a scanner's output generically, one result per row via `tuple string` |
 | `examples/task-remove-scan-data.bes` | Task: one universal action for all platforms, recursive `folder delete`, `OriginalRelevance` |
+| `examples/task-deploy-scan-signatures.bes` | Task: universal signature deployment - guarded `folder create`, `createfile` rule files with doubled braces, version marker |
+| `examples/task-scan-windows.bes` | Task: PowerShell scan host - generic rule gate, per-signature counts, atomic publish, concurrency marker |
+| `examples/task-scan-linux.bes` | Task: shell + `awk` scan host, the same contract as the Windows one |
+| `examples/task-scan-macos.bes` | Task: the Linux scan Task adjusted for BSD `awk` - read the two side by side |
 
 ## When you cannot verify
 

@@ -6,7 +6,7 @@ This template should be included in AGENTS.md of a parent repository, that submo
 
 | Skill | Use it when |
 | --- | --- |
-| [bigfix-skill](.agents/skills/bigfix-skill/SKILL.md) | The task involves HCL BigFix in any form: Relevance (client or session), ActionScript, Fixlets, Tasks, Analyses, Baselines, `.bes` files, qna / Fixlet Debugger, client settings, or the BigFix REST API. Read its `SKILL.md` first, then the `reference/` file for the part you are working on, and validate any `.bes` output with `scripts/validate_bes.py` or `scripts/Validate-Bes.ps1` before handing it over. |
+| [bigfix-skill](.agents/skills/bigfix-skill/SKILL.md) | The task involves HCL BigFix in any form: Relevance (client or session), ActionScript, Fixlets, Tasks, Analyses, Baselines, `.bes` files, qna / Fixlet Debugger, client settings, the BigFix REST API, or content that runs a scan and reads its results. Read its `SKILL.md` first, then the `reference/` file for the part you are working on, and validate any `.bes` output with `scripts/validate_bes.py` or `scripts/Validate-Bes.ps1` before handing it over. |
 
 ## Conventions
 

@@ -87,7 +87,7 @@ Agent folders (all platforms):
 | --- | --- | --- |
 | `pathname of storage folder of client` | `C:\Program Files (x86)\BigFix Enterprise\BES Client` (Windows default) | **Use this to access BESClient.exe and other binaries.** Root installation directory. |
 | `pathname of client folder of current site` | `C:\Program Files (x86)\BigFix Enterprise\BES Client\__BESData\<sitename>` | Site-specific subdirectory; contains `__Download` for downloads and temp files. |
-| `pathname of data folder of client` | Data folder path | Client data directory. |
+| `pathname of data folder of client` | `...\BES Client\__BESData` (Windows), `/var/opt/BESClient/__BESData` (Linux, verified) | **The `__BESData` folder itself.** Parent of both the per-site folders and `__Global`. Use it for anything shared across sites, including the `__Global\__MitigationToolkit\<engine>\{bin,signatures,results}` scan layout (`scan-toolkit.md`). Use the plural `data folders of client` mid-chain. |
 | `folder "__Download" of client folder of current site` | `<sitename>\__Download` | Download and temp file staging area. |
 | `pathname of parent folder of client` | Parent of storage folder | Parent directory of the client installation. |
 
@@ -187,6 +187,55 @@ version of operating system                             macOS version ("14.6.1" 
 exists folders "/Applications/Google Chrome.app"
 versions of files "Contents/Info.plist" of folders "/Applications/Google Chrome.app"   (use `key "CFBundleShortVersionString" of dictionary of file`)
 ```
+
+## Text, fields and tuple strings
+
+Reading a delimited file an action wrote is the normal way an Analysis reports what
+a scan found. All forms below were evaluated on a live client evaluator.
+
+| Need | Expression |
+| --- | --- |
+| Split a TAB-separated line | `substrings separated by "%09" of it` |
+| First field | `preceding text of first "%09" of it` |
+| Everything after the first field | `following text of first "%09" of it` |
+| Last field | `following text of last "%09" of it` |
+| Several values as one safe string | `tuple string of (it as string) of (<plural>)` |
+| Read such a string back | `tuple string items of <string>` |
+
+**`tuple string` is how you return more than one value per result without inventing
+a delimiter.** It joins with `", "` and the *client* escapes any comma or
+parenthesis inside a value, so the result survives a path like `/opt/x, y`:
+
+```text
+tuple string of (it as string) of ("alpha"; "beta, with comma")
+  -> alpha, ( beta, with comma )
+```
+
+**Singular vs plural placement decides the shape of the property**, and this is the
+part that is easy to get wrong:
+
+```text
+// ONE result: the whole plural collapsed into a single string
+tuple string of (it as string) of ((<per-row expression>) of lines of <file>)
+  -> ( php_detect, 1 ), ( node_detect, 0 )
+
+// ONE RESULT PER ROW: the tuple applied to each element
+(tuple string of (it as string)) of ((<per-row expression>) of lines of <file>)
+  -> ( php_detect, 1 )
+     ( node_detect, 0 )
+```
+
+Prefer the second for an Analysis property: the console can then filter and group on
+individual rows instead of one long string. Nest the two to build a row from fields:
+
+```text
+(tuple string of (it as string)) of ((tuple string of (it as string) of (substrings separated by "%09" of it)) of lines of <file>)
+```
+
+An empty plural yields an empty string rather than an error, so a property built this
+way reports nothing - not an error - on a machine that has no results file yet.
+The linter warns `non-unique-risk` on `tuple string of` over a plural; that is the
+intended use and the warning is advisory.
 
 ## Session relevance quick list (console / REST only)
 

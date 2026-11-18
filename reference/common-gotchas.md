@@ -23,9 +23,15 @@ parameter "BesExePath" = "{pathname of storage folder of client}\BESClient.exe"
 | --- | --- | --- |
 | `pathname of storage folder of client` | `C:\Program Files (x86)\BigFix Enterprise\BES Client` | **BESClient.exe and other binaries** |
 | `pathname of client folder of current site` | `C:\Program Files (x86)\BigFix Enterprise\BES Client\__BESData\<sitename>` | `__Download` folder, site-specific temp files |
-| `pathname of data folder of client` | Client data directory | Internal client data |
+| `pathname of data folder of client` | `C:\Program Files (x86)\BigFix Enterprise\BES Client\__BESData` | Cross-site data: `__Global\Logs`, the `__Global\__MitigationToolkit` scan layout |
 
 **Why this matters:** `pathname of client folder of current site` resolves to a site-specific subdirectory, not the installation root. If you append `\BESClient.exe` to it, the path will be incorrect.
+
+**`__Global` hangs off the data folder, not the site folder.** Write
+`{pathname of data folder of client}\__Global\Logs`, never
+`{pathname of client folder of current site}\__Global\Logs` - the latter resolves to
+`__BESData\<sitename>\__Global\Logs`, which is not where other content looks. Verified on Linux
+(qna, 2026-11-17): `pathname of data folder of client` returns `/var/opt/BESClient/__BESData`.
 
 ---
 
@@ -39,6 +45,34 @@ parameter "BesExePath" = "{pathname of storage folder of client}\BESClient.exe"
 | Literal `}` outside relevance | (no escape) | Not inside `{...}`, so no escaping needed | PowerShell block end: `}` |
 | Literal `}` inside relevance | `}}` | Prevent premature end of `{relevance}` | `{value where (it contains "x}}y")}` |
 | Literal `{` or `}` in string literal | `%7b` / `%7d` | Inside quoted strings within relevance | `{"message%7bkey%7d"}` |
+
+### The brace that bites: comments and regex quantifiers
+
+The rule applies to **every** literal `{` in the body, not just to code. Two places
+it gets missed, both seen in real content:
+
+| Where | Wrong | Right |
+| --- | --- | --- |
+| Prose in a comment | `# ({0,2}): awk has no intervals` | `# ({{0,2}): awk has no intervals` |
+| A regex quantifier | `/[A-Za-z]{3,50}/` | `/[A-Za-z]{{3,50}/` |
+
+A stray `{` in a comment is the nastier of the two: the script still looks fine in
+the editor, nothing fails at authoring time, and the schema validator passes - the
+agent only mangles the file when the action runs on an endpoint.
+
+**Audit instead of eyeballing.** Strip every `{{` from the ActionScript body and
+look at what `{` remains; each survivor must be a relevance substitution:
+
+```powershell
+$body = [regex]::Match([IO.File]::ReadAllText($bes),
+    '(?s)<ActionScript[^>]*><!\[CDATA\[(.*?)\]\]></ActionScript>').Groups[1].Value
+($body -replace '\{\{','') -split "`n" | Select-String '\{'
+```
+
+Equivalently, scan for runs of consecutive `{`: an even-length run is a correctly
+doubled literal, an odd-length run contains a substitution - and if it is not one
+of `{parameter`, `{pathname`, `{name of`, `{id of action`, `{not exists`, `{if (`
+and friends, it is a bug.
 
 ### Pattern: PowerShell with Function and Try-Catch
 

@@ -14,6 +14,7 @@ reference/actionscript.md   command reference and cross-platform patterns
 reference/bes-xml.md        .bes structure, element order, MIME fields, validation, import
 reference/common-gotchas.md real-world lessons: client paths, brace escaping, common mistakes
 reference/scan-toolkit.md   __MitigationToolkit scan layout: run a scan from a Task, parse its output, read results in relevance
+reference/bigfix-scanner.md BigFix Scanner cache (bf-scanner.db): sqlite database inspector, api_* views, worked queries with output
 schemas/BES.xsd             schema from BES Console 11.0.7.61
 scripts/validate_bes.py     schema validation + lint (Python 3.10+, deps in requirements.txt)
 requirements.txt            lxml, the Python validator's only dependency

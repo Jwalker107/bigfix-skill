@@ -1,11 +1,11 @@
 ---
 name: bigfix-skill
-description: Author, review, debug, and validate HCL BigFix content - Relevance (client and session), ActionScript, and BES XML Fixlets, Tasks, Analyses, and Baselines - with schema validation against BES.xsd and worked examples. Use whenever a request mentions BigFix, BES, Relevance, ActionScript, Fixlet, Task, Analysis, Baseline, .bes files, qna, the Fixlet Debugger, client settings, the BigFix REST API, or content that runs a scan (YARA, BigFix Scanner, Java engines under __MitigationToolkit) and reads its results.
+description: Author, review, debug, and validate HCL BigFix content - Relevance (client and session), ActionScript, and BES XML Fixlets, Tasks, Analyses, and Baselines - with schema validation against BES.xsd and worked examples. Use whenever a request mentions BigFix, BES, Relevance, ActionScript, Fixlet, Task, Analysis, Baseline, .bes files, qna, the Fixlet Debugger, client settings, the BigFix REST API, content that runs a scan (YARA, BigFix Scanner, Java engines under __MitigationToolkit) and reads its results, or relevance that queries the BigFix Scanner SQLite cache (bf-scanner.db, sqlite database inspector).
 license: MIT
 metadata:
-  version: "2.3.0"
+  version: "2.4.0"
   schema: BES.xsd from BES Console 11.0.7.61
-  verified: Relevance semantics marked (verified) were evaluated on developer.bigfix.com on 2026-11-04; the data-folder and scan-toolkit relevance forms on 2026-11-17. The six scan examples are schema-validated; their scan engines were not executed during authoring
+  verified: Relevance semantics marked (verified) were evaluated on developer.bigfix.com on 2026-11-04; the data-folder and scan-toolkit relevance forms on 2026-11-17; the BigFix Scanner (bf-scanner.db) queries with qna on Windows 11, client 11.0.6.137, on 2026-11-24. The six scan examples are schema-validated; their scan engines were not executed during authoring
 ---
 
 # BigFix Content Authoring
@@ -120,6 +120,22 @@ Three rules that cause real damage when ignored, all detailed in `reference/scan
 Full patterns, plus six worked examples covering all four pieces, in
 `reference/scan-toolkit.md`.
 
+## BigFix Scanner results
+
+Where the BigFix Scanner service is running, it keeps a SQLite cache of installed packages and
+scanned files that relevance can query directly - no scan Task of your own. Gate on:
+
+```text
+exists sqlite databases of files "bf-scanner.db" of folders "db" of folders "scanner" of folders "tools" of storage folders of client
+```
+
+then query the `api_*` views with `rows of statements "<SQL>" of sqlite databases of ...`.
+Address fields with `column <n> of it as string` (never split the row text on commas), write a
+SQL `%` wildcard as `%25`, and filter in SQL rather than in `whose`. A row is what the Scanner
+saw at its last pass: confirm a file with `files (it)` before acting on it. View columns, the
+Windows access note for testing, and worked queries with output are in
+`reference/bigfix-scanner.md`.
+
 ## Files in this skill
 
 | Path | Use it for |
@@ -129,6 +145,7 @@ Full patterns, plus six worked examples covering all four pieces, in
 | `reference/actionscript.md` | every common command with syntax, download/exit-code/restart patterns, cross-platform scripts |
 | `reference/bes-xml.md` | element order tables, MIME fields, encoding rules, validation and import |
 | `reference/scan-toolkit.md` | the `__MitigationToolkit` bin/signatures/results layout, running a scan from a Task, parsing its output safely, and reading results in Fixlet or Analysis relevance |
+| `reference/bigfix-scanner.md` | querying the BigFix Scanner cache (`bf-scanner.db`) with the `sqlite database` inspector: the existence check, the `api_package_data` and `api_fsmon_*` views, worked queries with real output |
 | `reference/common-gotchas.md` | the mistakes that come up most often, with the correct form beside each |
 | `schemas/BES.xsd` | the schema (BES Console 11.0.7.61) |
 | `scripts/validate_bes.py`, `scripts/Validate-Bes.ps1` | validators (Python one needs `requirements.txt`; PowerShell one has no dependencies) |

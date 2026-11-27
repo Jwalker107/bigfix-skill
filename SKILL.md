@@ -32,8 +32,10 @@ detail; read the one you need rather than guessing.
    - `python scripts/validate_bes.py <file.bes>` (needs `pip install -r requirements.txt`, i.e. lxml;
      adds lint for relevance/ActionScript)
    - `pwsh -File scripts/Validate-Bes.ps1 <file.bes>` (no dependencies)
-   - MCP server `bigfix-root-mcp`, when present: `validate_bes_xml`, `search_inspectors`,
-     `qna_eval_client_relevance` (client relevance on lab targets), `session_relevance_query`.
+   - `bf-root-server`, when present: `validate-bes-xml`, `search-inspectors`,
+     `qna-eval-client-relevance` (client relevance on lab targets), `session-relevance-query`.
+     Prefer it over the `bigfix-root-mcp` MCP server, which offers the same tools under
+     snake_case names; use the MCP only when the prompt asks for it.
 6. **Report** what was validated and how, what was only type-checked or reviewed by hand, and
    what still needs a lab endpoint. Never claim an untested action works.
 

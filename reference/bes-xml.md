@@ -130,12 +130,14 @@ The Python script adds advisory lint: empty relevance, unbalanced `( )` and `{ }
 missing hashes or sizes, downloads after executable commands, unknown ActionScript commands,
 duplicate Analysis property IDs/names, and Fixlets using `RunToCompletion`.
 
-If the `bigfix-root-mcp` MCP server is available, `validate_bes_xml` validates the same way without
-any local tooling, `search_inspectors` checks inspector names, `qna_eval_client_relevance`
-evaluates client relevance on lab targets, and `session_relevance_query` runs session relevance.
+If the `bf-root-server` command line tool is available, `validate-bes-xml` validates the same way
+without any local tooling, `search-inspectors` checks inspector names, `qna-eval-client-relevance`
+evaluates client relevance on lab targets, and `session-relevance-query` runs session relevance.
+The `bigfix-root-mcp` MCP server offers the same four under snake_case names; prefer the command
+line tool, and use the MCP only when the prompt asks for it.
 
 Schema validation does **not** check relevance or ActionScript syntax. Evaluate relevance with
-qna / Fixlet Debugger / the MCP tool, and test actions on a lab endpoint before production.
+qna / Fixlet Debugger / `bf-root-server`, and test actions on a lab endpoint before production.
 
 ## Import
 

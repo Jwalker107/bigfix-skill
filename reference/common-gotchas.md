@@ -128,6 +128,32 @@ the generated script on a test endpoint.
 
 ---
 
+## Regex in Relevance
+
+The three failures below are the ones that reach production, because none of them raises an
+error at authoring time. Full detail, matrices and worked patterns are in
+[`regex.md`](regex.md).
+
+| Trap | Wrong | Right |
+| --- | --- | --- |
+| Backslash shorthands in plain `regex` | `regex "\d{4}"` - **silently false** on macOS and Linux | `regex "[0-9]{4}"` |
+| `\b` word boundary in plain `regex` | `regex "\bcat\b"` - silently false on macOS | `regex "(^\|[^[:alnum:]_])cat([^[:alnum:]_]\|$)"` |
+| Inline case flag | `regex "(?i)abc"` - an error on every OS | `case insensitive regex "abc"` |
+| Counting occurrences | `number of matches (regex "[0-9]+") of "1 22 333"` = **6** | `number of matches (regex "(^\|[^0-9])[0-9]+")` = 3, or `number of first matches` to count matching lines |
+| Guarding a new inspector | `(... perl regex ...) \| false` - does **not** trap an undefined operator | `if (version of client >= "11.0") then (... perl regex ...) else (... portable regex ...)` |
+| Assuming the docs | `case insensitive posix regex` is documented from 11.0.3 | It was **not defined** on any tested 11.0.7 client; lowercase the subject instead |
+
+**"Silently false" is the whole problem.** A pattern that uses `\d`, `\s`, `\w` or `\b` under
+plain `regex` does not error on macOS - it just never matches, so the Fixlet is quietly not
+relevant and the Analysis quietly reports nothing. Test every new pattern against a string that
+*should* match, one that *should not*, and one containing non-ASCII text, on each target OS.
+
+Inside `whose (...)`, a regex error **silently drops the item** rather than failing, so a
+filtered count comes back too low with nothing to show for it. Use a plural
+`number of matches (regex ...) of <strings>` when you want the error to surface.
+
+---
+
 ## Real-World Example: WDAC/AppLocker Configuration
 
 See: `site_BigFix_Management/Fixlets/100-windows/10020 - WDAC - Configure BESClient as Managed Installer.bes`
@@ -146,6 +172,7 @@ See: `site_BigFix_Management/Fixlets/100-windows/10020 - WDAC - Configure BESCli
 - [ ] **Paths:** Using `pathname of storage folder of client` for binaries, `pathname of client folder of current site` for site-specific files?
 - [ ] **Brace escaping:** Opening braces in code blocks escaped as `{{}`? Closing braces left as `}`?
 - [ ] **Relevance:** Plural inspectors used by default? Platform guard in first `<Relevance>`?
+- [ ] **Regex:** POSIX classes instead of `\d` / `\s` / `\w` / `\b`? `case insensitive regex` instead of `(?i)`? Any `posix regex` / `perl regex` behind an `if (version of client >= ...)` guard?
 - [ ] **Exit codes:** `continue if {exit code of action = 0}` after installers?
 - [ ] **Restart marker:** Paired with relevance `not pending restart`?
 - [ ] **Schema:** Validated with `Validate-Bes.ps1` or `validate_bes.py`?

@@ -1,11 +1,11 @@
 ---
 name: bigfix-skill
-description: Author, review, debug, and validate HCL BigFix content - Relevance (client and session), ActionScript, and BES XML Fixlets, Tasks, Analyses, and Baselines - with schema validation against BES.xsd and worked examples. Use whenever a request mentions BigFix, BES, Relevance, ActionScript, Fixlet, Task, Analysis, Baseline, .bes files, qna, the Fixlet Debugger, client settings, the BigFix REST API, content that runs a scan (YARA, BigFix Scanner, Java engines under __MitigationToolkit) and reads its results, or relevance that queries the BigFix Scanner SQLite cache (bf-scanner.db, sqlite database inspector).
+description: Author, review, debug, and validate HCL BigFix content - Relevance (client and session), ActionScript, and BES XML Fixlets, Tasks, Analyses, and Baselines - with schema validation against BES.xsd and worked examples. Use whenever a request mentions BigFix, BES, Relevance, ActionScript, Fixlet, Task, Analysis, Baseline, .bes files, qna, the Fixlet Debugger, client settings, the BigFix REST API, regular expressions in relevance (regex, posix regex, perl regex, case insensitive regex, matches, parenthesized part), content that runs a scan (YARA, BigFix Scanner, Java engines under __MitigationToolkit) and reads its results, or relevance that queries the BigFix Scanner SQLite cache (bf-scanner.db, sqlite database inspector).
 license: MIT
 metadata:
-  version: "2.4.0"
+  version: "2.5.0"
   schema: BES.xsd from BES Console 11.0.7.61
-  verified: Relevance semantics marked (verified) were evaluated on developer.bigfix.com on 2026-11-04; the data-folder and scan-toolkit relevance forms on 2026-11-17; the BigFix Scanner (bf-scanner.db) queries with qna on Windows 11, client 11.0.6.137, on 2026-11-24. The six scan examples are schema-validated; their scan engines were not executed during authoring
+  verified: Relevance semantics marked (verified) were evaluated on developer.bigfix.com on 2026-11-04; the data-folder and scan-toolkit relevance forms on 2026-11-17; the BigFix Scanner (bf-scanner.db) queries with qna on Windows 11, client 11.0.6.137, on 2026-11-24. The six scan examples are schema-validated; their scan engines were not executed during authoring. reference/regex.md and examples/regex/ are adapted from jgstew/bigfix-content relevance/RegEx, whose matrix was produced on 2026-12-07 with qna 10.0.16.61 and 11.0.7.61 on macOS arm64/x86_64, Debian 12 and Windows; those runs were not reproduced here
 ---
 
 # BigFix Content Authoring
@@ -53,7 +53,15 @@ detail; read the one you need rather than guessing.
 - **No float literals**: `3.5` is a parse error; use `"3.5" as floating point`.
 - **Versions compare only the components both sides have**: `"1.2.3" as version = "1.2" as
   version` is true and `>` is false. Use `>=` for "at least", pad with `.0` for equality.
-- **Regex**: use `[0-9]` not `\d`; the Linux engine does not support `\d`.
+- **Regex**: three families, three engines - `regex` (all clients, **OS-native on UNIX**),
+  `posix regex` (11.0.3+), `perl regex` (Windows 10.0.8+, UNIX 11.0.0+). Default to plain
+  `regex` in the portable subset: `[0-9]` not `\d`, `[[:space:]]` not `\s`, `[[:alnum:]_]` not
+  `\w`, and `(^|[^[:alnum:]_])WORD([^[:alnum:]_]|$)` not `\b` - those shorthands are **silently
+  false** on macOS, and `\d` on Linux too. `matches` counts one match per *starting position*
+  (`"[0-9]+"` on `"1 22 333"` gives 6, not 3); use `first matches` to count matching strings.
+  `posix regex` / `perl regex` on a client that lacks them is an undefined operator that
+  `| fallback` cannot trap - guard with `if (version of client >= "...") then ... else ...`.
+  Read `reference/regex.md` before writing any non-trivial pattern.
 - **Strings**: `%22` for an embedded quote, `%0a` newline. Backslashes in paths are literal.
 - **Registry**: `native registry` for the OS view; `(x64 registries; x32 registries)` for
   installed-software scans; `HKLM\...` paths; `as integer` for DWORDs.
@@ -143,6 +151,7 @@ Windows access note for testing, and worked queries with output are in
 | Path | Use it for |
 | --- | --- |
 | `reference/relevance.md` | grammar, types, verified precedence, error handling, versions, strings, session relevance |
+| `reference/regex.md` | the three regex families (`regex`, `posix regex`, `perl regex`): which to pick, the per-OS portability matrix, word boundaries without `\b`, overlapping-match counting, version guards, non-ASCII limits, matching inside JSON |
 | `reference/inspectors.md` | copy-ready client relevance by domain (OS, registry, files, services, WMI, Linux, macOS) and session relevance |
 | `reference/actionscript.md` | every common command with syntax, download/exit-code/restart patterns, cross-platform scripts |
 | `reference/bes-xml.md` | element order tables, MIME fields, encoding rules, validation and import |
@@ -160,6 +169,7 @@ Windows access note for testing, and worked queries with output are in
 | `examples/task-scan-windows.bes` | Task: PowerShell scan host - generic rule gate, per-signature counts, atomic publish, concurrency marker |
 | `examples/task-scan-linux.bes` | Task: shell + `awk` scan host, the same contract as the Windows one |
 | `examples/task-scan-macos.bes` | Task: the Linux scan Task adjusted for BSD `awk` - read the two side by side |
+| `examples/regex/` | runnable Fixlet Debugger `.qna` files per regex family, with real qna answers; the `examples_<os>.qna` files hold the cases whose answer differs by OS |
 
 ## When you cannot verify
 

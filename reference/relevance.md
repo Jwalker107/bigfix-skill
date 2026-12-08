@@ -57,7 +57,7 @@ Rules of thumb:
 | date | `current date`, `date "04 Nov 2026"` | `year of`, `month of`, `day_of_month of`, `day_of_week of` |
 | time interval | `3 * day`, `90 * minute`, `second`, `hour`, `week` | `time - time` gives an interval; `interval / hour` gives an integer |
 | time of day | `current time of day`, `time of day "14:30:00"` | |
-| regex | `regex "pattern"` | Perl-style; case-insensitive with `(?i)`; use `%22` for quotes inside |
+| regex | `regex "pattern"`, `posix regex "..."` (11.0.3+), `perl regex "..."` | Three families, three engines - see `regex.md`. Plain `regex` is **POSIX ERE, OS-native on UNIX**: `(?i)` is an error, so use `case insensitive regex`. `%22` for a quote inside the pattern; `\` passes through unescaped |
 | tuple | `(a, b, c)` | `item 0 of`, `item 1 of` ... ; heterogeneous types allowed |
 | set | `set of (plural)` | `elements of`, `size of`, `-` for difference, `contains`; union is just `set of (a ; b)` **(verified)** |
 
@@ -179,9 +179,10 @@ concatenation ", " of ("a";"b";"c")     -> "a, b, c"
 concatenation "%0a" of ((it as string) of (1;2))   -> multi-line string
 s as lowercase | as uppercase | as trimmed string
 s contains "x" | starts with | ends with
-matches (regex "a(b+)c") of "xabbbcx"             -> plural match objects
+matches (regex "a(b+)c") of "xabbbcx"             -> plural match objects (one per start position)
 parenthesized part 1 of first match (regex "a(b+)c") of "xabbbcx"  -> "bbb"
 exists match (regex "^[0-9]+$") of "12345"
+number of first matches (regex "[0-9]+") of <lines>  -> count of LINES that match, not occurrences
 unique values of (plural strings)      -> distinct values; (multiplicity of it, it as string) of unique values of ...
 lines of file "x"   lines containing "needle" of file "x"   line 1 of file "x"
 ```
@@ -189,9 +190,19 @@ lines of file "x"   lines containing "needle" of file "x"   line 1 of file "x"
 Quoting inside relevance strings: use `%22` for a literal double quote. Backslashes are
 literal (no escaping needed in paths): `"C:\Program Files\App"`.
 
-Regex portability: the regex engine differs by platform. `\d` matched nothing on the Linux
-evaluator **(verified: `exists match (regex "^\d+$") of "12345"` = false)** while `[0-9]` works
-everywhere. Prefer POSIX classes (`[0-9]`, `[[:space:]]`, `[A-Za-z]`) over `\d`, `\s`, `\w`.
+Regex portability: plain `regex` runs the **OS-native engine on UNIX** and Boost on Windows, so
+a pattern can be *silently false* on one platform with no error. `\d` matched nothing on Linux
+**(verified: `exists match (regex "^\d+$") of "12345"` = false)** or macOS, and `\s`, `\w`, `\b`
+are silently false on macOS. Prefer POSIX classes (`[0-9]`, `[[:space:]]`, `[[:alnum:]_]`) over
+`\d`, `\s`, `\w`, and the consuming boundary `(^|[^[:alnum:]_])WORD([^[:alnum:]_]|$)` over `\b`.
+
+Two more things that catch people on every family: `matches` returns one match **per starting
+position**, so `number of matches (regex "[0-9]+") of "1 22 333"` is 6, not 3; and `posix regex`
+(11.0.3+) or `perl regex` on a client that lacks it is an *undefined operator*, which `| fallback`
+cannot trap - guard it with `if (version of client >= "11.0.3") then ... else ...`.
+
+Full detail, including the per-OS feature matrix and the `perl regex` / `posix regex` families,
+is in `regex.md`.
 
 ## 10. Numbers, time, sets
 

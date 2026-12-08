@@ -9,6 +9,7 @@ Baselines). It ships the BES.xsd schema, two validators, and worked examples.
 ```text
 SKILL.md                    entry point: workflow and the rules that matter most
 reference/relevance.md      language reference with verified precedence and error-handling patterns
+reference/regex.md          the three regex families, per-OS portability matrix, counting, version guards
 reference/inspectors.md     copy-ready client and session relevance by domain
 reference/actionscript.md   command reference and cross-platform patterns
 reference/bes-xml.md        .bes structure, element order, MIME fields, validation, import
@@ -22,6 +23,8 @@ scripts/Validate-Bes.ps1    schema validation (PowerShell 7, no dependencies)
 examples/*.bes              sample Fixlet, Task, and Analysis that validate against the schema,
                             including a complete scan content set: signature deployment,
                             three platform scan Tasks, a results Analysis, and a removal Task
+examples/regex/             runnable Fixlet Debugger .qna files per regex family, with real
+                            qna answers and the per-OS files for cases that diverge
 ```
 
 ## Use as a submodule

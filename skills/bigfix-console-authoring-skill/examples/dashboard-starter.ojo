@@ -1,0 +1,286 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Dashboard Starter
+
+  A minimal, schema-valid BigFix Console Dashboard to copy when starting a new one.
+  Everything here is deliberate; read reference/gotchas.md before removing any of it.
+
+    - DocType="HTML5" on the Page plus the X-UA-Compatible meta first in <Head>.
+      Without both, the Console renders in a legacy IE document mode.
+    - window.onerror installed in <Head>, so errors thrown during load are captured.
+      Errors from wizards.js at 0:0 are a known harmless IE11 artifact and are counted,
+      not shown.
+    - InsertUtilityDiv() as the first script in <HTML>.
+    - A log panel, because the Console has no browser console. Route every API call and
+      every caught exception through bfLog().
+    - ES5 only: no let/const, arrow functions, template literals or Promise.
+    - All relevance goes through bfEval()/bfRel(), which log and never throw.
+
+  To try it: put this file in its own folder, then Console > Debug > Load Wizard.
+  Enable the Debug menu with Ctrl+Shift+Alt+D.
+-->
+<BES>
+  <Wizard>
+    <Title>Custom - Dashboard Starter</Title>
+    <UIHooks Menu="Dashboards" NavBar="Dashboards" LaunchType="Document" RequiresAuthoring="false"></UIHooks>
+    <DefaultPage>Main</DefaultPage>
+    <Page Name="Main" DocType="HTML5">
+      <Title>Dashboard Starter</Title>
+      <Head><![CDATA[
+<meta http-equiv="X-UA-Compatible" content="IE=11">
+<link rel="stylesheet" href="commonblue.css" type="text/css" />
+<script language="javascript">
+// Capture errors before the log panel exists.
+window.BF_EARLY = [];
+window.BF_SUPPRESSED = 0;
+window.onerror = function (msg, src, line, col) {
+    if (src && src.toString().indexOf("/wizards.js") !== -1 && line === 0 && col === 0) {
+        window.BF_SUPPRESSED++;
+        return true;
+    }
+    var text = "window.onerror: " + msg + " @ " + src + ":" + line + ":" + col;
+    if (window.bfLog) { window.bfLog("JSERR", text); } else { window.BF_EARLY.push(text); }
+    return false;
+};
+</script>
+<style type="text/css">
+body { font-family: Helvetica, Arial, sans-serif; font-size: 13px; margin: 8px; }
+h2 { margin: 0 0 4px 0; }
+.sub { color: #555; margin-bottom: 8px; }
+.card { border: 1px solid #ccc; margin: 6px 0; }
+.card .hdr { background: #eef2f6; padding: 4px 6px; font-weight: bold; cursor: pointer; }
+.card .body { padding: 6px; }
+table.kv td { border-bottom: 1px solid #eee; padding: 2px 6px; vertical-align: top; }
+table.kv td.k { color: #555; white-space: nowrap; }
+button { font-size: 12px; margin: 2px 1px; }
+.spacer { height: 24vh; }
+#bfLogPanel { position: fixed; left: 0; right: 0; bottom: 0; height: 22vh;
+              background: #fff; border-top: 2px solid #567; z-index: 100; }
+#bfLogPanel .bar { padding: 2px 6px; background: #e4e9ee; }
+#bfLogText { position: absolute; top: 28px; bottom: 0; left: 0; width: 100%;
+             box-sizing: border-box; font-family: Consolas, monospace; font-size: 11px; border: 0; }
+</style>
+      ]]></Head>
+      <HTML><![CDATA[
+<script language="javascript">InsertUtilityDiv();</script>
+
+<!-- Contents survive linkpage: navigation and a wizard relaunch -->
+<div id="TheDataStore" style="display: none;"></div>
+<!-- RegisterRefreshHandler fires onclick here when console data changes -->
+<div id="bfRefreshHandler" style="display: none;" onclick="bfOnRefresh();"></div>
+
+<h2>Dashboard Starter</h2>
+<div class="sub">
+  documentMode: <b id="bfDocMode">?</b> &nbsp;|&nbsp;
+  operator: <b id="bfOperator">?</b> &nbsp;|&nbsp;
+  dashboard id: <b id="bfDashId">?</b>
+</div>
+
+<div class="card" id="cardCounts">
+  <div class="hdr" onclick="bfToggle('cardCounts');">Deployment counts</div>
+  <div class="body">
+    <table class="kv">
+      <tr><td class="k">Computers</td><td id="outComputers">-</td></tr>
+      <tr><td class="k">Open actions</td><td id="outActions">-</td></tr>
+      <tr><td class="k">Custom content</td><td id="outCustom">-</td></tr>
+    </table>
+    <button onclick="bfRefreshCounts();">Refresh</button>
+  </div>
+</div>
+
+<!-- A refresh block: the Console re-evaluates the PI inside it on the named signals only.
+     An unnamed block with no attributes refreshes on everything - see gotchas.md. -->
+<div class="card" id="cardLive">
+  <div class="hdr" onclick="bfToggle('cardLive');">Evaluated at load, refreshed on signal</div>
+  <div class="body">
+    <?BeginRefreshRelevance id="Clock" ManualRefresh="00:00:00" Computers="00:05:00" ?>
+    <p>Console time: <?relevance now ?></p>
+    <?EndRefreshRelevance id="Clock" ?>
+    <button onclick='ManualRefresh("Clock");'>Manual refresh</button>
+  </div>
+</div>
+
+<div class="spacer"></div>
+
+<div id="bfLogPanel">
+  <div class="bar">
+    Log
+    <button onclick="bfCopyLog();">Copy log</button>
+    <button onclick="bfClearLog();">Clear</button>
+    <span id="bfLogCount"></span>
+  </div>
+  <textarea id="bfLogText" readonly="readonly"></textarea>
+</div>
+
+<script language="javascript">
+// --------------------------------------------------------------------------
+// State. Prefix everything "bf" so nothing collides with a console API name.
+// --------------------------------------------------------------------------
+var BF = { lines: [], version: "1.0.0" };
+
+// A PI is substituted even inside a JS string literal, before the JS parser sees the line:
+// the Console replaces the whole instruction with its result at load time.
+// A quote inside the relevance would have to be written %22, since the surrounding JS
+// string is already quoted - keep PIs in JS simple for exactly that reason.
+var BF_PI_DASHID = "<?Relevance (dashboard id of current wizard | name of current wizard) ?>";
+
+// --------------------------------------------------------------------------
+// Logging. There is no browser console in the BigFix Console.
+// --------------------------------------------------------------------------
+function bfPad(n, w) { var s = String(n); while (s.length < w) { s = "0" + s; } return s; }
+
+function bfTs() {
+    var d = new Date();
+    return bfPad(d.getHours(), 2) + ":" + bfPad(d.getMinutes(), 2) + ":" +
+           bfPad(d.getSeconds(), 2) + "." + bfPad(d.getMilliseconds(), 3);
+}
+
+function bfLog(level, msg) {
+    var line = bfTs() + " [" + level + "] " + msg;
+    BF.lines.push(line);
+    if (BF.lines.length > 2000) { BF.lines.shift(); }
+    var ta = document.getElementById("bfLogText");
+    if (ta) { ta.value += line + "\r\n"; ta.scrollTop = ta.scrollHeight; }
+    var c = document.getElementById("bfLogCount");
+    if (c) { c.innerText = BF.lines.length + " lines"; }
+    bfPersistLog();
+}
+window.bfLog = bfLog;
+
+// Keep the tail of the log in TheDataStore so it survives linkpage: navigation
+function bfPersistLog() {
+    var ds = document.getElementById("TheDataStore");
+    if (ds) { ds.innerText = BF.lines.slice(-500).join("\n"); }
+}
+
+function bfClearLog() {
+    BF.lines = [];
+    document.getElementById("bfLogText").value = "";
+    bfPersistLog();
+    bfLog("INFO", "Log cleared");
+}
+
+function bfCopyLog() {
+    var ta = document.getElementById("bfLogText");
+    ta.focus();
+    ta.select();
+    try {
+        if (window.clipboardData && window.clipboardData.setData) {
+            window.clipboardData.setData("Text", BF.lines.join("\r\n"));
+            bfLog("OK", "log copied to the clipboard");
+        } else {
+            bfLog("INFO", "select the log text and press Ctrl+C");
+        }
+    } catch (e) {
+        bfLog("ERROR", "copy failed: " + bfErr(e));
+    }
+}
+
+function bfErr(e) {
+    if (e === undefined || e === null) { return String(e); }
+    return String(e.description || e.message || e);
+}
+
+// --------------------------------------------------------------------------
+// Relevance helpers: these log and never throw.
+// --------------------------------------------------------------------------
+function bfEval(rel, fallback) {
+    var t = new Date().getTime();
+    try {
+        var r = EvaluateRelevance(rel);
+        bfLog("REL", rel + " -> " + r + " (" + (new Date().getTime() - t) + "ms)");
+        return r;
+    } catch (e) {
+        bfLog("ERROR", rel + " -> " + bfErr(e));
+        return fallback;
+    }
+}
+
+// Relevance() gives native types; prefer it for anything numeric.
+function bfRel(rel, fallback) {
+    if (typeof window.Relevance === "undefined") { return bfEval(rel, fallback); }
+    try {
+        return Relevance(rel);
+    } catch (e) {
+        bfLog("ERROR", rel + " -> " + bfErr(e));
+        return fallback;
+    }
+}
+
+// Async form, for anything that touches every computer.
+function bfRelAsync(rel, onResult) {
+    if (typeof window.Relevance === "undefined") { onResult(bfEval(rel, null)); return; }
+    var t = new Date().getTime();
+    Relevance(rel, {
+        success: function (r) {
+            bfLog("REL", rel + " -> " + r + " (" + (new Date().getTime() - t) + "ms, async)");
+            onResult(r);
+        },
+        failure: function (e) {
+            bfLog("ERROR", rel + " -> " + bfErr(e));
+            onResult(null);
+        }
+    });
+}
+
+function bfOut(id, value) {
+    var el = document.getElementById(id);
+    if (el) { el.innerText = String(value); }
+}
+
+function bfToggle(id) {
+    var body = document.getElementById(id).getElementsByTagName("div")[1];
+    body.style.display = (body.style.display === "none") ? "" : "none";
+}
+
+// --------------------------------------------------------------------------
+// Data
+// --------------------------------------------------------------------------
+function bfRefreshCounts() {
+    bfRelAsync("number of bes computers", function (r) { bfOut("outComputers", r === null ? "error" : r); });
+    bfOut("outActions", bfRel('number of bes actions whose (state of it = "Open")', "error"));
+    bfOut("outCustom", bfRel("number of bes fixlets whose (custom flag of it)", "error"));
+}
+
+function bfOnRefresh() {
+    var el = document.getElementById("theRegisterRefreshSignalName");
+    var signal = el ? el.innerText : "";
+    bfLog("INFO", "console refresh signal: " + (signal || "(any)"));
+    bfRefreshCounts();
+}
+
+// --------------------------------------------------------------------------
+// Start up
+// --------------------------------------------------------------------------
+(function () {
+    bfLog("INFO", "Dashboard Starter " + BF.version + " loading");
+
+    for (var i = 0; i < (window.BF_EARLY || []).length; i++) { bfLog("JSERR", window.BF_EARLY[i]); }
+    if (window.BF_SUPPRESSED) { bfLog("INFO", window.BF_SUPPRESSED + " wizards.js 0:0 error(s) suppressed"); }
+
+    bfOut("bfDocMode", document.documentMode);
+    if (document.documentMode !== 11) {
+        bfLog("WARN", "documentMode is " + document.documentMode +
+                      " - check DocType=\"HTML5\" and the X-UA-Compatible meta");
+    }
+
+    bfOut("bfOperator", bfEval("name of current console user", "unknown"));
+    bfOut("bfDashId", BF_PI_DASHID);
+
+    bfRefreshCounts();
+
+    // Only the signals this dashboard actually depends on; "" would mean every signal.
+    try {
+        RegisterRefreshHandler("bfRefreshHandler", "Computers");
+        bfLog("OK", "RegisterRefreshHandler(bfRefreshHandler, Computers)");
+    } catch (e) {
+        bfLog("ERROR", "RegisterRefreshHandler failed: " + bfErr(e));
+    }
+
+    bfLog("INFO", "ready");
+})();
+</script>
+      ]]></HTML>
+    </Page>
+  </Wizard>
+</BES>

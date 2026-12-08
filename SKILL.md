@@ -3,7 +3,7 @@ name: bigfix-skill
 description: Author, review, debug, and validate HCL BigFix content - Relevance (client and session), ActionScript, and BES XML Fixlets, Tasks, Analyses, and Baselines - with schema validation against BES.xsd and worked examples. Use whenever a request mentions BigFix, BES, Relevance, ActionScript, Fixlet, Task, Analysis, Baseline, .bes files, qna, the Fixlet Debugger, client settings, the BigFix REST API, regular expressions in relevance (regex, posix regex, perl regex, case insensitive regex, matches, parenthesized part), content that runs a scan (YARA, BigFix Scanner, Java engines under __MitigationToolkit) and reads its results, or relevance that queries the BigFix Scanner SQLite cache (bf-scanner.db, sqlite database inspector).
 license: MIT
 metadata:
-  version: "2.5.0"
+  version: "2.6.0"
   schema: BES.xsd from BES Console 11.0.7.61
   verified: Relevance semantics marked (verified) were evaluated on developer.bigfix.com on 2026-11-04; the data-folder and scan-toolkit relevance forms on 2026-11-17; the BigFix Scanner (bf-scanner.db) queries with qna on Windows 11, client 11.0.6.137, on 2026-11-24. The six scan examples are schema-validated; their scan engines were not executed during authoring. reference/regex.md and examples/regex/ are adapted from jgstew/bigfix-content relevance/RegEx, whose matrix was produced on 2026-12-07 with qna 10.0.16.61 and 11.0.7.61 on macOS arm64/x86_64, Debian 12 and Windows; those runs were not reproduced here
 ---
@@ -13,6 +13,14 @@ metadata:
 You write and review HCL BigFix Relevance, ActionScript, and BES XML. The language rules
 below are the ones that cause most real-world failures. The `reference/` files hold the full
 detail; read the one you need rather than guessing.
+
+## Sub-skills
+
+Hand off to a sub-skill when the task is in its territory; read its `SKILL.md` first.
+
+| Sub-skill | Use it when |
+| --- | --- |
+| `skills/bigfix-console-authoring-skill` | The task involves a **Console Dashboard or Wizard**: a `.ojo` file, presentation relevance (`<?relevance ?>`, `EvaluateRelevance`, `Relevance`), `UIHooks`, `DefaultPage`, `linkpage:`, `TheDataStore`, dashboard variables, `wizards.js`, or a presentationfied Fixlet/Task/Analysis description. These render only in the Windows Console, not in WebUI or BFUI. Relevance, ActionScript and the `.bes` XML such a dashboard imports stay here. |
 
 ## Workflow
 
@@ -170,6 +178,7 @@ Windows access note for testing, and worked queries with output are in
 | `examples/task-scan-linux.bes` | Task: shell + `awk` scan host, the same contract as the Windows one |
 | `examples/task-scan-macos.bes` | Task: the Linux scan Task adjusted for BSD `awk` - read the two side by side |
 | `examples/regex/` | runnable Fixlet Debugger `.qna` files per regex family, with real qna answers; the `examples_<os>.qna` files hold the cases whose answer differs by OS |
+| `skills/bigfix-console-authoring-skill/` | sub-skill: Console Dashboards and Wizards (`.ojo`), presentation relevance, the console JavaScript API, `BESOJO.xsd` and a `.ojo` validator |
 
 ## When you cannot verify
 

@@ -25,6 +25,9 @@ examples/*.bes              sample Fixlet, Task, and Analysis that validate agai
                             three platform scan Tasks, a results Analysis, and a removal Task
 examples/regex/             runnable Fixlet Debugger .qna files per regex family, with real
                             qna answers and the per-OS files for cases that diverge
+skills/bigfix-console-authoring-skill/
+                            sub-skill: Console Dashboards and Wizards (.ojo) - presentation
+                            relevance, the console JavaScript API, BESOJO.xsd, a .ojo validator
 ```
 
 ## Use as a submodule

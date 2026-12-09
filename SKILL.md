@@ -1,6 +1,6 @@
 ---
 name: bigfix-skill
-description: Author, review, debug, and validate HCL BigFix content - Relevance (client and session), ActionScript, and BES XML Fixlets, Tasks, Analyses, and Baselines - with schema validation against BES.xsd and worked examples. Use whenever a request mentions BigFix, BES, Relevance, ActionScript, Fixlet, Task, Analysis, Baseline, .bes files, qna, the Fixlet Debugger, client settings, the BigFix REST API, regular expressions in relevance (regex, posix regex, perl regex, case insensitive regex, matches, parenthesized part), content that runs a scan (YARA, BigFix Scanner, Java engines under __MitigationToolkit) and reads its results, or relevance that queries the BigFix Scanner SQLite cache (bf-scanner.db, sqlite database inspector).
+description: Author, review, debug, and validate HCL BigFix content - Relevance (client and session), ActionScript, and BES XML Fixlets, Tasks, Analyses, and Baselines - with schema validation against BES.xsd and worked examples. Use whenever a request mentions BigFix, BES, Relevance, ActionScript, Fixlet, Task, Analysis, Baseline, .bes files, qna, the Fixlet Debugger, client settings, the BigFix REST API, regular expressions in relevance (regex, posix regex, perl regex, case insensitive regex, matches, parenthesized part), JSON in relevance (json of, path, paths, JSONPath), content that runs a scan (YARA, BigFix Scanner, Java engines under __MitigationToolkit) and reads its results, or relevance that queries the BigFix Scanner SQLite cache (bf-scanner.db, sqlite database inspector).
 license: MIT
 metadata:
   version: "2.6.0"
@@ -70,6 +70,10 @@ Hand off to a sub-skill when the task is in its territory; read its `SKILL.md` f
   `posix regex` / `perl regex` on a client that lacks them is an undefined operator that
   `| fallback` cannot trap - guard with `if (version of client >= "...") then ... else ...`.
   Read `reference/regex.md` before writing any non-trivial pattern.
+- **JSON**: `path` / `paths "<jsonpath>" of json of "<string>"`. Only plain keys and literal
+  integer indexes work: slices, `[*]`, `..`, `[(...)]` and `[?(...)]` all fail at evaluation
+  (`NotANumeral` / `InvalidJSONPath`). Count with `number of elements of`, then build each index
+  path as a string. Read `reference/json.md`.
 - **Strings**: `%22` for an embedded quote, `%0a` newline. Backslashes in paths are literal.
 - **Registry**: `native registry` for the OS view; `(x64 registries; x32 registries)` for
   installed-software scans; `HKLM\...` paths; `as integer` for DWORDs.
@@ -160,6 +164,7 @@ Windows access note for testing, and worked queries with output are in
 | --- | --- |
 | `reference/relevance.md` | grammar, types, verified precedence, error handling, versions, strings, session relevance |
 | `reference/regex.md` | the three regex families (`regex`, `posix regex`, `perl regex`): which to pick, the per-OS portability matrix, word boundaries without `\b`, overlapping-match counting, version guards, non-ASCII limits, matching inside JSON |
+| `reference/json.md` | `json of` / `path` / `paths`: working JSONPath forms with real answers, the unsupported ones (slice, wildcard, `..`, script, filter) and their errors, last-element and per-index workarounds |
 | `reference/inspectors.md` | copy-ready client relevance by domain (OS, registry, files, services, WMI, Linux, macOS) and session relevance |
 | `reference/actionscript.md` | every common command with syntax, download/exit-code/restart patterns, cross-platform scripts |
 | `reference/bes-xml.md` | element order tables, MIME fields, encoding rules, validation and import |

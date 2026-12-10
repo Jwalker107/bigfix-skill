@@ -97,6 +97,46 @@ def lint_relevance(text: str, where: str, report: Report) -> None:
         report.warnings.append(f"{where}: odd number of double quotes (use %22 for a quote inside a string)")
     if re.search(r"\b(TRUE|FALSE|AND|OR|NOT)\b", stripped):
         report.warnings.append(f"{where}: relevance keywords are conventionally lower-case")
+    if elements_whose_misbinding(stripped):
+        report.warnings.append(
+            f"{where}: `elements of <expr> whose (...)` filters <expr>, not the elements; write "
+            "`elements whose (...) of <expr>` or `(elements of <expr>) whose (...)`")
+
+
+STR = re.compile(r'"[^"]*"')
+STOP = re.compile(r"(?:and|or|then|else)\b|[=<>;,]")
+WORD = re.compile(r"[A-Za-z0-9_]")
+
+
+def elements_whose_misbinding(text):
+    """Offsets of `elements of <expr> whose (...)` where the whose filters <expr>, not the elements.
+
+    `A of B whose (f)` is `A of (B whose (f))`: the filter runs against B. For a JSON array that
+    means the filter sees the array's paths, not its elements, and the expression is silently
+    false or errors. Write `elements whose (f) of B`, or `(elements of B) whose (f)`.
+    """
+    s = STR.sub(lambda m: '"' + " " * (len(m.group(0)) - 2) + '"', text or "")
+    hits = []
+    for m in re.finditer(r"\belements\s+of\b", s):
+        depth, i = 0, m.end()
+        while i < len(s):
+            c = s[i]
+            if c == "(":
+                depth += 1
+            elif c == ")":
+                depth -= 1
+                if depth < 0:
+                    break
+            elif depth == 0 and (i == 0 or not WORD.match(s[i - 1])):
+                if re.match(r"whose\b", s[i:]):
+                    hits.append(m.start())
+                    break
+                if STOP.match(s[i:]):
+                    break
+            elif depth == 0 and c in "=<>;,":
+                break
+            i += 1
+    return hits
 
 
 PARAM_ASSIGN = re.compile(r'^parameter\s+"([^"]+)"\s*=', re.IGNORECASE)
@@ -157,6 +197,11 @@ def lint_actionscript(text: str, where: str, report: Report) -> None:
     if not any(line.strip() for line in lines):
         report.warnings.append(f"{where}: empty ActionScript")
         return
+    code = "\n".join(l for l in lines if not l.strip().startswith("//"))
+    if elements_whose_misbinding(code):
+        report.warnings.append(
+            f"{where}: `elements of <expr> whose (...)` filters <expr>, not the elements; write "
+            "`elements whose (...) of <expr>` or `(elements of <expr>) whose (...)`")
     for name, first, second in find_parameter_redefinitions(text):
         report.warnings.append(
             f'{where} line {second}: parameter "{name}" is already defined on line {first}; a parameter '

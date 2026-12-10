@@ -3,9 +3,9 @@ name: bigfix-skill
 description: Author, review, debug, and validate HCL BigFix content - Relevance (client and session), ActionScript, and BES XML Fixlets, Tasks, Analyses, and Baselines - with schema validation against BES.xsd and worked examples. Use whenever a request mentions BigFix, BES, Relevance, ActionScript, Fixlet, Task, Analysis, Baseline, .bes files, qna, the Fixlet Debugger, client settings, the BigFix REST API, regular expressions in relevance (regex, posix regex, perl regex, case insensitive regex, matches, parenthesized part), JSON in relevance (json of, path, paths, JSONPath), content that runs a scan (YARA, BigFix Scanner, Java engines under __MitigationToolkit) and reads its results, or relevance that queries the BigFix Scanner SQLite cache (bf-scanner.db, sqlite database inspector).
 license: MIT
 metadata:
-  version: "2.7.0"
+  version: "2.8.0"
   schema: BES.xsd from BES Console 11.0.7.61
-  verified: Relevance semantics marked (verified) were evaluated on developer.bigfix.com on 2026-11-04; the data-folder and scan-toolkit relevance forms on 2026-11-17; the BigFix Scanner (bf-scanner.db) queries with qna on Windows 11, client 11.0.6.137, on 2026-11-24. The six scan examples are schema-validated; their scan engines were not executed during authoring. reference/regex.md and examples/regex/ are adapted from jgstew/bigfix-content relevance/RegEx, whose matrix was produced on 2026-12-07 with qna 10.0.16.61 and 11.0.7.61 on macOS arm64/x86_64, Debian 12 and Windows; those runs were not reproduced here. The one-definition-per-path rule for ActionScript `parameter` names is from a failed action on a client, 2026-12-10
+  verified: Relevance semantics marked (verified) were evaluated on developer.bigfix.com on 2026-11-04; the data-folder and scan-toolkit relevance forms on 2026-11-17; the BigFix Scanner (bf-scanner.db) queries with qna on Windows 11, client 11.0.6.137, on 2026-11-24. The six scan examples are schema-validated; their scan engines were not executed during authoring. reference/regex.md and examples/regex/ are adapted from jgstew/bigfix-content relevance/RegEx, whose matrix was produced on 2026-12-07 with qna 10.0.16.61 and 11.0.7.61 on macOS arm64/x86_64, Debian 12 and Windows; those runs were not reproduced here. The one-definition-per-path rule for ActionScript `parameter` names is from a failed action on a client, 2026-12-10; the `whose` scoping rule was verified with a client query against literal JSON on 2026-12-10
 ---
 
 # BigFix Content Authoring
@@ -51,6 +51,12 @@ Hand off to a sub-skill when the task is in its territory; read its `SKILL.md` f
 
 - **Plural inspectors by default**: `files`, `keys`, `values`, `services`. Singular forms error
   when zero or multiple objects match, and a Fixlet whose relevance errors is silently not relevant.
+- **`whose` filters the expression immediately before it.** `A of B whose (f)` is `A of (B whose (f))`:
+  the filter runs against `B`, never against the results of `A`. To filter what `A` returns, put
+  `whose` straight after `A` - `A whose (f) of B` (preferred) - or group it - `(A of B) whose (f)`.
+  The classic miss is JSON: `elements of (paths "$.list" of json of ...) whose (...)` filters the
+  paths, not the array elements, and is silently false or errors. Write
+  `elements whose (...) of (paths "$.list" of json of ...)`.
 - **`exists` / `not exists`** turn plurals into booleans. Inside `whose (...)`, use
   `exists values "Name" whose (it as string = "x") of it`, never `value "Name" of it as string = "x"`.
 - **Precedence (verified)**: `as` casts bind tighter than arithmetic and `&`

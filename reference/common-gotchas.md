@@ -35,6 +35,26 @@ parameter "BesExePath" = "{pathname of storage folder of client}\BESClient.exe"
 
 ---
 
+## `whose` Filters the Expression Before It
+
+`A of B whose (f)` filters `B`, not the results of `A`. For a JSON array, `elements of (paths ...)
+whose (...)` filters the paths and is silently false (or errors), so the Fixlet is never relevant.
+Put `whose` directly after what you filter: `elements whose (...) of (paths ...)`, or group it:
+`(elements of (paths ...)) whose (...)`. Detail and verified results: `relevance.md` "Where
+`whose` binds".
+
+**WRONG:**
+```text
+exists (elements of (paths "$.mitigations" of json of files "r.json" of folders "results" of data folders of client) whose (exists (paths "$.state" of it) whose (it as string = "active")))
+```
+
+**CORRECT:**
+```text
+exists (elements whose (exists (paths "$.state" of it) whose (it as string = "active")) of (paths "$.mitigations" of json of files "r.json" of folders "results" of data folders of client))
+```
+
+---
+
 ## A `parameter` Can Be Defined Only Once
 
 Reassigning a `parameter` that was already defined on the executed path - including once before

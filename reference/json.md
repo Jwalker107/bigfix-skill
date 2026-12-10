@@ -74,8 +74,10 @@ number (or a quoted key) between `[` and `]`.
 - **Need every element**: get the count with `number of elements of`, then address each index with a
   built path string as in the last-element example. Do not try `[*]`.
 - **Need to filter by a field** (the `?(@.state == ...)` case): not expressible in the path. Read the
-  fields you need per index and filter in relevance with `whose`. This combination is not verified
-  here; test it in qna before relying on it.
+  fields you need per index and filter in relevance with `whose`. Or filter the elements directly:
+  `elements whose (<filter on it>) of (paths "$.mitigations" of <J>)` (verified 2026-12-10; `it` is
+  one array element). Put `whose` straight after `elements`; `elements of (paths ...) whose (...)`
+  filters the paths instead - see `relevance.md` "Where `whose` binds".
 - **Need a key at an unknown depth** (`$..key`): spell out the full path. If the shape varies, this
   is a sign the data should be flattened before relevance reads it.
 - **Just need to know whether text is in the JSON**: regex on the raw string is sometimes simpler;

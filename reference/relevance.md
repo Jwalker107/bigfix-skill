@@ -101,6 +101,32 @@ From **tightest** to **loosest** binding. When in doubt, add parentheses: they a
 files whose (name of it ends with ".log" and size of it > 10 * 1024 * 1024) of folder "C:\Logs"
 ```
 
+### Where `whose` binds
+
+`whose` filters the expression **immediately to its left**, and `of` reaches to the right as far as
+it can. So `A of B whose (f)` parses as `A of (B whose (f))`: the filter is applied to `B`, and `A`
+is taken from whatever survives. It is never applied to the results of `A`.
+
+```text
+// WRONG: the filter runs against the paths, not against the array elements
+exists (elements of (paths "$.mitigations" of json of "<J>") whose (exists (paths "$.state" of it) whose (it as string = "active")))
+
+// RIGHT (preferred): whose directly after the thing being filtered
+exists (elements whose (exists (paths "$.state" of it) whose (it as string = "active")) of (paths "$.mitigations" of json of "<J>"))
+
+// RIGHT (alternative): parentheses make the filtered object the whole (A of B)
+exists ((elements of (paths "$.mitigations" of json of "<J>")) whose (exists (paths "$.state" of it) whose (it as string = "active")))
+```
+
+Verified on a client (2026-12-10, literal JSON `{"mitigations":[{"mitigationId":"svc-disable-spooler","state":"active"}]}`):
+the preferred and the grouped form return `True` for state `active` and `False` for `rolled_back`;
+the wrong form returns `False` for both, with no error, so a Fixlet using it is simply never
+relevant. Inside the filter, `it` is one array element.
+
+Use the same shape whenever the inspector you want to filter sits at the start of a longer `of`
+chain: `files whose (...) of folders ...`, not `files of folders ... whose (...)` (the latter
+filters the folders). `validate_bes.py` warns on `elements of ... whose`.
+
 - `it` is the current item of the nearest enclosing `whose` or `( ... ) of` context.
 - Nested `whose` clauses shadow `it`. If you need the outer item inside the inner filter,
   restructure with a tuple or a second pass: `(name of it, exists files "a" of it) of folders ...`.

@@ -248,6 +248,55 @@ password={parameter "adminpw" of action}
 wait cmd.exe /c whoami
 ```
 
+### A parameter is defined once
+
+A `parameter` name can be assigned **once on the code path the client actually executes**. The
+value cannot be re-applied or changed later in the script. A second assignment fails at run time,
+and the action stops:
+
+```text
+Command failed (parameter add exists) parameter "SRC" = "C:\...\__Download\results.base.json" (action:199011)
+```
+
+It applies whenever the statement is executed, so these all fail:
+
+```text
+// WRONG: SRC assigned, then assigned again when the branch runs
+parameter "SRC" = "{parameter "RFILE"}"
+if {not exists file (parameter "RFILE")}
+	parameter "SRC" = "{parameter "WORK"}\empty.json"
+endif
+
+// WRONG: reassigning in straight-line code
+parameter "state" = "waiting"
+parameter "state" = "running"
+```
+
+A value that depends on a condition belongs inside `if` / `else` / `endif`, one assignment per
+branch, so only one of them runs on a given client:
+
+```text
+// RIGHT: exactly one assignment executes
+if {not exists file (parameter "RFILE")}
+	parameter "SRC" = "{parameter "WORK"}\empty.json"
+else
+	parameter "SRC" = "{parameter "RFILE"}"
+endif
+```
+
+To record progress over time, give every step its own name:
+
+```text
+parameter "execution_progress_1" = "waiting"
+parameter "execution_progress_2" = "downloading"
+parameter "execution_progress_3" = "running"
+parameter "execution_progress_4" = "completed"
+```
+
+Assignments in different branches of one `if`/`elseif`/`else` chain are fine; two separate `if`
+blocks that can both run are not. `validate_bes.py` warns on a name that can be assigned twice
+on one path (it skips `createfile` bodies).
+
 `parameter "x"` is script-local for this run; `parameter "x" of action` reads values stored
 with the action (prompted or set via REST). Never put secrets in plain `parameter` lines or
 in `createfile` content that lands on disk.

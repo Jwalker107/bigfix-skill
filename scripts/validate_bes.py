@@ -99,11 +99,69 @@ def lint_relevance(text: str, where: str, report: Report) -> None:
         report.warnings.append(f"{where}: relevance keywords are conventionally lower-case")
 
 
+PARAM_ASSIGN = re.compile(r'^parameter\s+"([^"]+)"\s*=', re.IGNORECASE)
+CREATEFILE = re.compile(r"^(?:__)?(?:createfile|appendfile)\s+until\s+(\S+)", re.IGNORECASE)
+
+
+def find_parameter_redefinitions(text: str) -> list[tuple[str, int, int]]:
+    """Return (name, first_line, second_line) for every `parameter "name" = ...` that can run
+    twice in one execution.
+
+    A parameter name can be defined only once on the executed code path; the second assignment
+    fails on the client with `Command failed (parameter add exists)`. Two assignments are safe
+    only when they sit in different branches of the same if / elseif / else / endif chain.
+    createfile / appendfile bodies are skipped: their text is data, not script.
+    """
+    stack: list[tuple[int, int]] = []   # (if-block id, branch index) of the enclosing blocks
+    next_id = 0
+    seen: dict[str, list[tuple[tuple[tuple[int, int], ...], int]]] = {}
+    found: list[tuple[str, int, int]] = []
+    terminator = None
+    for n, raw in enumerate((text or "").splitlines(), 1):
+        line = raw.strip()
+        if terminator is not None:
+            if line == terminator:
+                terminator = None
+            continue
+        if not line or line.startswith("//"):
+            continue
+        m = CREATEFILE.match(line)
+        if m:
+            terminator = m.group(1)
+            continue
+        word = line.split(None, 1)[0].lower()
+        if word == "if":
+            next_id += 1
+            stack.append((next_id, 0))
+        elif word in {"elseif", "else"} and stack:
+            block, branch = stack.pop()
+            stack.append((block, branch + 1))
+        elif word == "endif" and stack:
+            stack.pop()
+        else:
+            m = PARAM_ASSIGN.match(line)
+            if m:
+                name, path = m.group(1), tuple(stack)
+                for other, other_line in seen.get(name, []):
+                    here = dict(path)
+                    exclusive = any(block in here and here[block] != branch for block, branch in other)
+                    if not exclusive:
+                        found.append((name, other_line, n))
+                        break
+                seen.setdefault(name, []).append((path, n))
+    return found
+
+
 def lint_actionscript(text: str, where: str, report: Report) -> None:
     lines = (text or "").splitlines()
     if not any(line.strip() for line in lines):
         report.warnings.append(f"{where}: empty ActionScript")
         return
+    for name, first, second in find_parameter_redefinitions(text):
+        report.warnings.append(
+            f'{where} line {second}: parameter "{name}" is already defined on line {first}; a parameter '
+            "can be defined only once on the executed path, and a second assignment fails with "
+            '"Command failed (parameter add exists)". Define it once, inside if/else/endif, or use a new name')
     seen_executable = False
     for n, raw in enumerate(lines, 1):
         line = raw.strip()

@@ -35,6 +35,33 @@ parameter "BesExePath" = "{pathname of storage folder of client}\BESClient.exe"
 
 ---
 
+## A `parameter` Can Be Defined Only Once
+
+Reassigning a `parameter` that was already defined on the executed path - including once before
+an `if` and again inside it - fails the action on the client with
+`Command failed (parameter add exists) parameter "name" = "value" (action: <id>)`. A conditional
+value goes in `if` / `else` / `endif`, one assignment per branch; progress that changes over time
+takes a new name per step. Full detail and examples: `actionscript.md` section 9.
+
+**WRONG:**
+```actionscript
+parameter "SRC" = "{parameter "RFILE"}"
+if {not exists file (parameter "RFILE")}
+	parameter "SRC" = "{parameter "WORK"}\empty.json"      // second definition: action fails here
+endif
+```
+
+**CORRECT:**
+```actionscript
+if {not exists file (parameter "RFILE")}
+	parameter "SRC" = "{parameter "WORK"}\empty.json"
+else
+	parameter "SRC" = "{parameter "RFILE"}"
+endif
+```
+
+---
+
 ## Brace Escaping in ActionScript
 
 ### The Rules (Verified)

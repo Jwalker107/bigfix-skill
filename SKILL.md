@@ -3,9 +3,9 @@ name: bigfix-skill
 description: Author, review, debug, and validate HCL BigFix content - Relevance (client and session), ActionScript, and BES XML Fixlets, Tasks, Analyses, and Baselines - with schema validation against BES.xsd and worked examples. Use whenever a request mentions BigFix, BES, Relevance, ActionScript, Fixlet, Task, Analysis, Baseline, .bes files, qna, the Fixlet Debugger, client settings, the BigFix REST API, regular expressions in relevance (regex, posix regex, perl regex, case insensitive regex, matches, parenthesized part), JSON in relevance (json of, path, paths, JSONPath), content that runs a scan (YARA, BigFix Scanner, Java engines under __MitigationToolkit) and reads its results, or relevance that queries the BigFix Scanner SQLite cache (bf-scanner.db, sqlite database inspector).
 license: MIT
 metadata:
-  version: "2.6.0"
+  version: "2.7.0"
   schema: BES.xsd from BES Console 11.0.7.61
-  verified: Relevance semantics marked (verified) were evaluated on developer.bigfix.com on 2026-11-04; the data-folder and scan-toolkit relevance forms on 2026-11-17; the BigFix Scanner (bf-scanner.db) queries with qna on Windows 11, client 11.0.6.137, on 2026-11-24. The six scan examples are schema-validated; their scan engines were not executed during authoring. reference/regex.md and examples/regex/ are adapted from jgstew/bigfix-content relevance/RegEx, whose matrix was produced on 2026-12-07 with qna 10.0.16.61 and 11.0.7.61 on macOS arm64/x86_64, Debian 12 and Windows; those runs were not reproduced here
+  verified: Relevance semantics marked (verified) were evaluated on developer.bigfix.com on 2026-11-04; the data-folder and scan-toolkit relevance forms on 2026-11-17; the BigFix Scanner (bf-scanner.db) queries with qna on Windows 11, client 11.0.6.137, on 2026-11-24. The six scan examples are schema-validated; their scan engines were not executed during authoring. reference/regex.md and examples/regex/ are adapted from jgstew/bigfix-content relevance/RegEx, whose matrix was produced on 2026-12-07 with qna 10.0.16.61 and 11.0.7.61 on macOS arm64/x86_64, Debian 12 and Windows; those runs were not reproduced here. The one-definition-per-path rule for ActionScript `parameter` names is from a failed action on a client, 2026-12-10
 ---
 
 # BigFix Content Authoring
@@ -91,6 +91,11 @@ Hand off to a sub-skill when the task is in its territory; read its `SKILL.md` f
 - `setting "Name"="Value" on "{parameter "action issue date" of action}" for client`.
 - `action requires restart "<marker>"` paired with relevance `not pending restart "<marker>"`.
 - Secrets only via `SecureParameter` and `override` blocks; never in `createfile`, `appendfile`, or logs.
+- **A `parameter` name is defined once per executed path.** Re-assigning one - straight-line, or
+  before an `if` and again inside it - fails on the client with
+  `Command failed (parameter add exists) parameter "name" = "value"` and the action stops. Set a
+  value that depends on a condition inside `if` / `else` / `endif`, one assignment per branch. To
+  track state as the action progresses, use new names (`progress_1`, `progress_2`, ...).
 - Comments with `//` explain why. One command per line.
 
 ## BES XML rules that matter

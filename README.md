@@ -59,3 +59,39 @@ ActionScript; test those with qna, the Fixlet Debugger, or a lab endpoint.
 
 Copy `BES.xsd` from a current console install (`%ProgramFiles(x86)%\BigFix Enterprise\BES Console\Reference\BES.xsd`)
 into `schemas/` and update the version noted in `SKILL.md` and `reference/bes-xml.md`.
+
+## Use as a Codex plugin
+
+Build and register the plugin from the root of this checkout. The checkout can
+be in any directory. The commands below use PowerShell.
+
+
+```powershell
+python scripts/build-codex-plugin.py
+codex plugin marketplace add (Resolve-Path ./build/codex).Path
+codex plugin add bigfix-skill@bigfix-content-local
+```
+
+Start a new Codex session in any project. After source changes, rerun the build
+and `codex plugin add`. To check the installation, run
+`codex plugin list --marketplace bigfix-content-local`. If you move the checkout, run `codex plugin marketplace remove bigfix-content-local`
+to clear the old location, then rerun the build and registration commands
+from the moved checkout.
+
+The package includes BigFix Content Authoring and Console Dashboard and Wizard
+Authoring along with schemas, examples, and validators. To use the Python
+validators, install dependencies from this checkout.
+
+```powershell
+python -m pip install -r requirements.txt
+python -m pip install -r skills/bigfix-console-authoring-skill/requirements.txt
+```
+
+The BES validator also has a PowerShell 7 option.
+
+### Private ChatGPT package
+
+From this checkout, run `python scripts/build-codex-plugin.py --profile chatgpt`.
+Upload `build/chatgpt/bigfix-skill.zip` with Plugin Creator to create or update a
+private plugin. Local validators and scanners require an execution environment
+that can run them.

@@ -1,0 +1,39 @@
+{
+  "marketplace": "bigfix-content-local",
+  "manifest": {
+    "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+    "name": "bigfix-skill",
+    "version": "2.8.0",
+    "description": "Fixlets and Console dashboards",
+    "extensions": {
+      "com.openai": {
+        "interface": {
+          "displayName": "BigFix Content Authoring",
+          "shortDescription": "Fixlets and Console dashboards"
+        }
+      }
+    }
+  },
+  "files": {
+    "SKILL.md": "skills/bigfix-skill/SKILL.md",
+    "reference": "skills/bigfix-skill/reference",
+    "examples": "skills/bigfix-skill/examples",
+    "scripts": "skills/bigfix-skill/scripts",
+    "schemas": "skills/bigfix-skill/schemas",
+    "requirements.txt": "skills/bigfix-skill/requirements.txt",
+    "skills/bigfix-console-authoring-skill/SKILL.md": "skills/bigfix-console-authoring-skill/SKILL.md",
+    "skills/bigfix-console-authoring-skill/reference": "skills/bigfix-console-authoring-skill/reference",
+    "skills/bigfix-console-authoring-skill/examples": "skills/bigfix-console-authoring-skill/examples",
+    "skills/bigfix-console-authoring-skill/scripts": "skills/bigfix-console-authoring-skill/scripts",
+    "skills/bigfix-console-authoring-skill/schemas": "skills/bigfix-console-authoring-skill/schemas",
+    "skills/bigfix-console-authoring-skill/requirements.txt": "skills/bigfix-console-authoring-skill/requirements.txt"
+  },
+  "replace": {
+    "skills/bigfix-skill/SKILL.md": [
+      [
+        "skills/bigfix-console-authoring-skill",
+        "../bigfix-console-authoring-skill"
+      ]
+    ]
+  }
+}

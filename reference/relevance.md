@@ -288,10 +288,16 @@ exists keys "..." of native registry              (Windows only; errors elsewher
 Because each `<Relevance>` element is ANDed and evaluated in order, a platform guard in the
 first element protects platform-specific inspectors in later elements.
 
+When creating a Fixlet, Task, or Analysis in a BigFix Content Site, inspect every `digest.xml`
+from the destination directory up through the repository root, including both. Omit each
+object-level `<Relevance>` clause that duplicates a clause those digests will insert for that
+object. For example, if a digest inserts `windows of operating system`, leave that guard out
+of the source XML and keep the object's own applicability checks.
+
 ## 14. Style checklist
 
 - Plural inspectors, `exists`, `whose`. Singular only when uniqueness is guaranteed.
-- One concern per `<Relevance>` element; platform guard first.
+- One concern per `<Relevance>` element. Put any locally authored platform guard first.
 - Parentheses around every `|`, every mixed `and`/`or`, every `if ... then ... else` you append to.
 - Explicit casts at type boundaries (`as string`, `as version`, `as integer`).
 - No float literals, no smart quotes, `%22` for embedded quotes.

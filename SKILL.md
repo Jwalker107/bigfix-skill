@@ -28,8 +28,11 @@ Hand off to a sub-skill when the task is in its territory; read its `SKILL.md` f
    after the fix). Task = do work (install, script, collect). Analysis = report values. See
    `reference/bes-xml.md` "Which object type?".
 2. **Write relevance plural-first.** Every expression must evaluate without error on machines
-   where the thing is missing. Platform guard (`windows of operating system`) goes in the first
-   `<Relevance>` element. Rules in `reference/relevance.md`; idioms in `reference/inspectors.md`.
+   where the thing is missing. For a new Fixlet, Task, or Analysis, check for `digest.xml` in the
+   destination directory and every ancestor through the repository root, inclusive. If any are
+   present, treat the destination as part of a BigFix Content Site and omit any `<Relevance>`
+   clause that an applicable digest will insert. Put any platform guard the object itself needs
+   in its first `<Relevance>` element. See `reference/relevance.md` and `reference/inspectors.md`.
 3. **Write ActionScript with guards.** Downloads first with real hashes, `waithidden`,
    `continue if {exit code of action = 0}`, restart marker paired with `not pending restart`.
    Command reference in `reference/actionscript.md`.
